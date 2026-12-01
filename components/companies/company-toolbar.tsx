@@ -10,11 +10,7 @@ import {
   type AnnouncementStatus,
   type UserStatus,
 } from '@/types/company';
-import type {
-  CompanyFilters,
-  DeadlineFilter,
-  SortKey,
-} from '@/types/filters';
+import type { CompanyFilters, DeadlineFilter, SortKey } from '@/types/filters';
 
 export interface ColumnVisibility {
   position: boolean;
@@ -99,7 +95,11 @@ export function CompanyToolbar({
       ) {
         event.preventDefault();
         const desktopEl = desktopSearchRef.current;
-        if (desktopEl && (desktopEl.offsetParent !== null || !mobileSearchRef.current?.offsetParent)) {
+        if (
+          desktopEl &&
+          (desktopEl.offsetParent !== null ||
+            !mobileSearchRef.current?.offsetParent)
+        ) {
           desktopEl.focus();
         } else {
           mobileSearchRef.current?.focus();
@@ -120,8 +120,7 @@ export function CompanyToolbar({
     filters.workModes.length +
     (filters.deadline === 'all' ? 0 : 1);
 
-  const visibleColumnCount =
-    1 + Object.values(columns).filter(Boolean).length;
+  const visibleColumnCount = 1 + Object.values(columns).filter(Boolean).length;
 
   const selectedRole = filters.techRoles[0] ?? '';
   const selectedAnnouncement = filters.announcementStatuses[0] ?? '';
@@ -172,8 +171,8 @@ export function CompanyToolbar({
       </div>
 
       {/* Desktop Toolbar (>= lg): single row at 1440px */}
-      <div className="hidden lg:flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
-        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 flex-1 min-w-0">
+      <div className="hidden lg:flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
           <label className="relative flex items-center min-w-[190px] flex-1 max-w-[270px]">
             <Icon
               name="search"
@@ -343,27 +342,27 @@ export function CompanyToolbar({
                   className="stitch-checkbox"
                 />
               </label>
-              {(
-                Object.keys(COLUMN_LABELS) as (keyof ColumnVisibility)[]
-              ).map((key) => (
-                <label
-                  key={key}
-                  className="flex items-center justify-between px-2.5 py-2 rounded-[8px] text-text-primary hover:bg-surface-subtle font-label text-label-md cursor-pointer"
-                >
-                  <span>{COLUMN_LABELS[key]}</span>
-                  <input
-                    type="checkbox"
-                    checked={columns[key]}
-                    onChange={(event) =>
-                      onColumnsChange({
-                        ...columns,
-                        [key]: event.target.checked,
-                      })
-                    }
-                    className="stitch-checkbox"
-                  />
-                </label>
-              ))}
+              {(Object.keys(COLUMN_LABELS) as (keyof ColumnVisibility)[]).map(
+                (key) => (
+                  <label
+                    key={key}
+                    className="flex items-center justify-between px-2.5 py-2 rounded-[8px] text-text-primary hover:bg-surface-subtle font-label text-label-md cursor-pointer"
+                  >
+                    <span>{COLUMN_LABELS[key]}</span>
+                    <input
+                      type="checkbox"
+                      checked={columns[key]}
+                      onChange={(event) =>
+                        onColumnsChange({
+                          ...columns,
+                          [key]: event.target.checked,
+                        })
+                      }
+                      className="stitch-checkbox"
+                    />
+                  </label>
+                ),
+              )}
             </DropdownMenu>
           )}
         </div>

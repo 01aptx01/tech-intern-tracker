@@ -47,20 +47,35 @@ describe('Excel repository round-trip', () => {
   it('saves new fields in a legacy workbook and reads them back', async () => {
     const initial = await repository.initialize();
     const changes = {
-      interestedPositions: 'Frontend; Backend', appliedPositions: 'Frontend',
-      travelNotes: 'BTS แล้วเดิน 10 นาที', allowance: '500 บาท/วัน',
-      jobDescriptionUrl: 'https://example.com/jobs/1', companyPageUrl: 'https://example.com/page',
-      companyWebsiteUrl: 'https://example.com', phone: '0812345678', email: 'hr@example.com',
+      interestedPositions: 'Frontend; Backend',
+      appliedPositions: 'Frontend',
+      travelNotes: 'BTS แล้วเดิน 10 นาที',
+      allowance: 'รวมค่าเดินทาง',
+      allowanceAmount: '500.50',
+      allowanceUnit: 'วัน',
+      jobDescriptionUrl: 'https://example.com/jobs/1',
+      companyPageUrl: 'https://example.com/page',
+      companyWebsiteUrl: 'https://example.com',
+      phone: '0812345678',
+      email: 'hr@example.com',
       userStatus: 'สมัครแล้ว รอการติดต่อ' as const,
     };
-    const next = await repository.update(initial.records[0].id, initial.version, changes);
+    const next = await repository.update(
+      initial.records[0].id,
+      initial.version,
+      changes,
+    );
     expect(next.records[0]).toMatchObject(changes);
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(filePath);
     const sheet = workbook.getWorksheet('บริษัทฝึกงาน')!;
     expect(sheet.getCell('Z4').value).toBe('ตำแหน่งที่สนใจ');
+    expect(sheet.getCell('AI5').value).toBe('500.50');
+    expect(sheet.getCell('AJ5').value).toBe('วัน');
     expect(sheet.getCell('AD5').hyperlink).toBe(changes.jobDescriptionUrl);
-    expect(sheet.getCell('S5').dataValidation.formulae?.[0]).toContain('สมัครแล้ว รอการติดต่อ');
+    expect(sheet.getCell('S5').dataValidation.formulae?.[0]).toContain(
+      'สมัครแล้ว รอการติดต่อ',
+    );
   });
 
   it('does not overwrite unrelated columns in a legacy workbook', async () => {
@@ -70,10 +85,72 @@ describe('Excel repository round-trip', () => {
     workbook.getWorksheet('บริษัทฝึกงาน')!.getCell('Z5').value = 'เก็บไว้';
     await workbook.xlsx.writeFile(filePath);
     const initial = await repository.initialize();
-    await expect(repository.update(initial.records[0].id, initial.version, { allowance: '500' })).rejects.toThrow('คอลัมน์ 26');
+    await expect(
+      repository.update(initial.records[0].id, initial.version, {
+        allowance: '500',
+      }),
+    ).rejects.toThrow('คอลัมน์ 26');
     const unchanged = new ExcelJS.Workbook();
     await unchanged.xlsx.readFile(filePath);
-    expect(unchanged.getWorksheet('บริษัทฝึกงาน')!.getCell('Z5').value).toBe('เก็บไว้');
+    expect(unchanged.getWorksheet('บริษัทฝึกงาน')!.getCell('Z5').value).toBe(
+      'เก็บไว้',
+    );
+  });
+
+  it('preserves a custom column and rejects external edits made after loading', async () => {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(filePath);
+    const sheet = workbook.getWorksheet('บริษัทฝึกงาน')!;
+    sheet.getCell('AK4').value = 'คอลัมน์ส่วนตัว';
+    sheet.getCell('AK5').value = 'เก็บข้อมูลนี้';
+    await workbook.xlsx.writeFile(filePath);
+    const initial = await repository.initialize();
+    const updated = await repository.update(
+      initial.records[0].id,
+      initial.version,
+      { allowanceAmount: '500', allowanceUnit: 'วัน' },
+    );
+    const external = new ExcelJS.Workbook();
+    await external.xlsx.readFile(filePath);
+    expect(external.getWorksheet('บริษัทฝึกงาน')!.getCell('AK5').value).toBe(
+      'เก็บข้อมูลนี้',
+    );
+    external.getWorksheet('บริษัทฝึกงาน')!.getCell('V5').value = 'แก้จาก Excel';
+    await external.xlsx.writeFile(filePath);
+    await expect(
+      repository.update(initial.records[0].id, updated.version, {
+        allowanceAmount: '800',
+      }),
+    ).rejects.toMatchObject({ code: 'VERSION_CONFLICT' });
+    const final = new ExcelJS.Workbook();
+    await final.xlsx.readFile(filePath);
+    expect(final.getWorksheet('บริษัทฝึกงาน')!.getCell('V5').value).toBe(
+      'แก้จาก Excel',
+    );
+    expect(final.getWorksheet('บริษัทฝึกงาน')!.getCell('AI5').value).toBe('500');
+  });
+
+  it('supports the bundled workbook template and keeps new values after reopening', async () => {
+    await fs.copyFile(
+      path.resolve('templates/tech-internship-tracker-template.xlsx'),
+      filePath,
+    );
+    const initial = await repository.initialize();
+    expect(initial.records.length).toBeGreaterThan(0);
+    const next = await repository.update(
+      initial.records[0].id,
+      initial.version,
+      { allowanceAmount: '750', allowanceUnit: 'วัน' },
+    );
+    expect(next.records[0]).toMatchObject({
+      allowanceAmount: '750',
+      allowanceUnit: 'วัน',
+    });
+    const reloaded = await repository.getSnapshot({ fresh: true });
+    expect(reloaded.records[0]).toMatchObject({
+      allowanceAmount: '750',
+      allowanceUnit: 'วัน',
+    });
   });
 
   it('repairs invalid or duplicate record IDs', async () => {
@@ -148,12 +225,13 @@ describe('Excel repository round-trip', () => {
       appliedPositions: null,
       travelNotes: null,
       allowance: null,
+      allowanceAmount: null,
+      allowanceUnit: null,
       jobDescriptionUrl: null,
       companyPageUrl: null,
       companyWebsiteUrl: null,
       phone: null,
       email: null,
-
     });
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(filePath);

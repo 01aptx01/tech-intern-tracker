@@ -28,6 +28,8 @@ export const emptyCompanyInput = (): CompanyInput => ({
   appliedPositions: null,
   travelNotes: null,
   allowance: null,
+  allowanceAmount: null,
+  allowanceUnit: null,
   jobDescriptionUrl: null,
   companyPageUrl: null,
   companyWebsiteUrl: null,

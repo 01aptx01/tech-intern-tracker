@@ -15,7 +15,7 @@ export function MobileBottomNav({
   return (
     <nav
       aria-label="เมนูหลัก"
-      className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-border grid grid-cols-3 h-16 px-2"
+      className="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-surface border-t border-border grid grid-cols-4 h-16 px-2"
     >
       {NAV_ITEMS.map((item) => {
         const isActive = activeTab === item.id;

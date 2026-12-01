@@ -57,12 +57,22 @@ export const companyInputSchema = z
     appliedPositions: nullableText(2_000),
     travelNotes: nullableText(2_000),
     allowance: nullableText(2_000),
+    allowanceAmount: z.preprocess(
+      emptyToNull,
+      z
+        .string()
+        .regex(/^\d{1,9}(?:\.\d{1,2})?$/, 'กรอกจำนวนไม่ติดลบ ทศนิยมไม่เกิน 2 ตำแหน่ง')
+        .nullable(),
+    ),
+    allowanceUnit: z.preprocess(
+      emptyToNull,
+      z.enum(['วัน', 'เดือน', 'ชั่วโมง', 'ครั้ง']).nullable(),
+    ),
     jobDescriptionUrl: httpUrl,
     companyPageUrl: httpUrl,
     companyWebsiteUrl: httpUrl,
     phone: nullableText(2_000),
     email: nullableText(2_000),
-
   })
   .strict();
 

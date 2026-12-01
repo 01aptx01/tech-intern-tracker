@@ -51,12 +51,13 @@ export interface CompanyRecord {
   appliedPositions: string | null;
   travelNotes: string | null;
   allowance: string | null;
+  allowanceAmount: string | null;
+  allowanceUnit: string | null;
   jobDescriptionUrl: string | null;
   companyPageUrl: string | null;
   companyWebsiteUrl: string | null;
   phone: string | null;
   email: string | null;
-
 }
 
 export type CompanyInput = Omit<CompanyRecord, 'id' | 'order'>;

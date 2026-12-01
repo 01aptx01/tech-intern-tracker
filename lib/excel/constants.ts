@@ -12,7 +12,7 @@ export const RECORD_ID_COLUMN = 23;
 export const TECHNICAL_HEADER = '_record_id';
 export const FULL_COMPANY_NAME_COLUMN = 24;
 export const OPEN_PROGRAMS_COLUMN = 25;
-export const LAST_DATA_COLUMN = 34;
+export const LAST_DATA_COLUMN = 36;
 
 export const coreHeaders = [
   'ลำดับ',
@@ -55,6 +55,8 @@ export const extensionHeaders = [
   'เว็บไซต์บริษัท',
   'เบอร์โทร',
   'อีเมลติดต่อ',
+  'จำนวนเบี้ยเลี้ยง',
+  'หน่วยเบี้ยเลี้ยง',
 ] as const;
 
 export const fieldColumns = {
@@ -91,6 +93,8 @@ export const fieldColumns = {
   companyWebsiteUrl: 32,
   phone: 33,
   email: 34,
+  allowanceAmount: 35,
+  allowanceUnit: 36,
 
   id: 23,
 } as const;

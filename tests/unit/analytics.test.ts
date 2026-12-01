@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  announcementWarnings,
+  followUpGroup,
   categoriesFor,
   dashboardAnalytics,
   daysUntil,
@@ -36,12 +38,13 @@ const record: CompanyRecord = {
   appliedPositions: null,
   travelNotes: null,
   allowance: null,
+  allowanceAmount: null,
+  allowanceUnit: null,
   jobDescriptionUrl: null,
   companyPageUrl: null,
   companyWebsiteUrl: null,
   phone: null,
   email: null,
-
 };
 describe('analytics', () => {
   it('classifies roles into all applicable groups', () =>
@@ -54,6 +57,52 @@ describe('analytics', () => {
     ).toMatchObject({ total: 1, open: 1, deadline14: 1, inProgress: 1 }));
   it('uses the Bangkok calendar date around midnight', () => {
     expect(daysUntil('2026-09-04', new Date('2026-09-03T17:05:00Z'))).toBe(0);
+  });
+  it('groups due follow-ups in Bangkok and excludes completed outcomes', () => {
+    const now = new Date('2026-09-03T17:05:00Z');
+    expect(followUpGroup({ ...record, followUpAt: '2026-09-03' }, now)).toBe(
+      'overdue',
+    );
+    expect(followUpGroup({ ...record, followUpAt: '2026-09-04' }, now)).toBe(
+      'today',
+    );
+    expect(followUpGroup({ ...record, followUpAt: '2026-09-11' }, now)).toBe(
+      'upcoming',
+    );
+    expect(
+      followUpGroup({ ...record, followUpAt: '2026-09-12' }, now),
+    ).toBeNull();
+    expect(
+      followUpGroup(
+        { ...record, followUpAt: '2026-09-04', userStatus: 'ไม่รับ' },
+        now,
+      ),
+    ).toBeNull();
+  });
+  it('flags stale or unknown verification and inconsistent open deadlines', () => {
+    const now = new Date('2026-09-04T05:00:00Z');
+    expect(
+      announcementWarnings(
+        { ...record, verifiedAt: null, applicationDeadline: '2026-09-03' },
+        now,
+      ),
+    ).toEqual(['ยังไม่ระบุวันที่ตรวจ', 'เลยวันปิดรับแล้ว ตรวจสถานะอีกครั้ง']);
+    expect(
+      announcementWarnings(
+        {
+          ...record,
+          verifiedAt: '2026-08-05',
+          applicationDeadline: '2026-09-04',
+        },
+        now,
+      ),
+    ).toEqual([]);
+    expect(
+      announcementWarnings(
+        { ...record, verifiedAt: '2026-08-04', announcementStatus: 'ปิดรับแล้ว' },
+        now,
+      ),
+    ).toEqual(['ตรวจล่าสุดเกิน 30 วัน']);
   });
   it('handles missing deadlines', () => expect(daysUntil(null)).toBeNull());
 });

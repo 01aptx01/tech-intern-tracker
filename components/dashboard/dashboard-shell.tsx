@@ -1,5 +1,7 @@
 'use client';
 
+import { CompareView } from '@/components/companies/compare-view';
+import { FollowUpPanel } from './follow-up-panel';
 import { CompanyDirectory } from '@/components/companies/company-directory';
 import { CompanyForm } from '@/components/companies/company-form';
 import { AppSidebar } from '@/components/layout/app-sidebar';
@@ -151,6 +153,7 @@ export function DashboardShell({
 
               <div className="flex flex-col gap-6 lg:gap-8">
                 <KpiGrid records={records} />
+                <FollowUpPanel records={records} onOpen={openEdit} />
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   <div className="lg:col-span-7">
@@ -201,6 +204,10 @@ export function DashboardShell({
                 onAdd={openAdd}
               />
             </>
+          )}
+
+          {activeTab === 'compare' && (
+            <CompareView records={records} onOpen={openEdit} />
           )}
 
           {/* TAB 3: EXCEL & SETTINGS (การตั้งค่า) */}

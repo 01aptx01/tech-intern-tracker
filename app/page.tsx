@@ -11,7 +11,9 @@ export default async function HomePage({
 }) {
   const [snapshot, params] = await Promise.all([getSnapshot(), searchParams]);
   const initialTab: AppTab =
-    params.tab === 'companies' || params.tab === 'settings'
+    params.tab === 'companies' ||
+    params.tab === 'compare' ||
+    params.tab === 'settings'
       ? params.tab
       : 'overview';
   return (

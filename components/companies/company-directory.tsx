@@ -22,6 +22,7 @@ import {
   type MobileCardExtraFields,
 } from './mobile-filter-sheet';
 import { InlineStatusDropdown, StatusBadge } from './status-badge';
+import { CompanySummary } from './company-summary';
 
 const initialFilters: CompanyFilters = {
   query: '',
@@ -291,7 +292,7 @@ export function CompanyDirectory({
                       key={record.id}
                       className="hover:bg-surface-subtle/40 transition-colors duration-state-change"
                     >
-                      <td className="py-3 px-4 font-body text-body-md font-medium text-text-primary whitespace-nowrap">
+                      <td className="py-3 px-4 min-w-[230px] align-top font-body text-body-md font-medium text-text-primary">
                         <button
                           type="button"
                           onClick={() => onOpen(record)}
@@ -302,6 +303,7 @@ export function CompanyDirectory({
                             query={debounced}
                           />
                         </button>
+                        <CompanySummary record={record} />
                       </td>
                       {columns.position && (
                         <td className="py-3 px-4 font-body text-body-md text-text-secondary max-w-[210px] truncate">
@@ -418,6 +420,7 @@ export function CompanyDirectory({
                     <StatusBadge status={record.announcementStatus} />
                   </button>
 
+                  <CompanySummary record={record} />
                   {(extraFields.followUpAt || extraFields.contactedAt) && (
                     <div className="flex flex-wrap gap-x-4 gap-y-1 font-label text-label-sm text-text-secondary tabular-nums">
                       {extraFields.followUpAt && (
@@ -477,9 +480,7 @@ export function CompanyDirectory({
                 <button
                   type="button"
                   disabled={safePage === pages}
-                  onClick={() =>
-                    setPage((value) => Math.min(pages, value + 1))
-                  }
+                  onClick={() => setPage((value) => Math.min(pages, value + 1))}
                   aria-label="หน้าถัดไป"
                   className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-border bg-surface text-text-primary hover:bg-surface-subtle disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                 >

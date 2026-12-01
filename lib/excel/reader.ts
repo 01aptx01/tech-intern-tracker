@@ -162,15 +162,21 @@ function hasFunctionalDataValidations(worksheet: ExcelJS.Worksheet) {
 
 function hasRequiredViewState(worksheet: ExcelJS.Worksheet) {
   const view = worksheet.views?.find((item) => item.state === 'frozen');
-  const splitView = view as (typeof view & { xSplit?: number; ySplit?: number }) | undefined;
+  const splitView = view as
+    | (typeof view & { xSplit?: number; ySplit?: number })
+    | undefined;
   return splitView?.xSplit === 2 && splitView.ySplit === 4;
 }
 
 function hasNativeSourceHyperlinks(worksheet: ExcelJS.Worksheet) {
   return [8, 15, 16].every((column) => {
     const value = worksheet.getCell(DATA_START_ROW, column).value;
-    return value === null ||
-      (typeof value === 'object' && 'hyperlink' in value && Boolean(value.hyperlink));
+    return (
+      value === null ||
+      (typeof value === 'object' &&
+        'hyperlink' in value &&
+        Boolean(value.hyperlink))
+    );
   });
 }
 
@@ -276,16 +282,61 @@ export async function loadWorkbookState(
       contactedAt: excelDateToDateOnly(value(20)),
       followUpAt: excelDateToDateOnly(value(21)),
       personalNotes: cleanText(value(22)),
-      interestedPositions: cleanText(worksheet.getCell(4, 26).value === extensionHeaders[0] ? value(26) : null),
-      appliedPositions: cleanText(worksheet.getCell(4, 27).value === extensionHeaders[1] ? value(27) : null),
-      travelNotes: cleanText(worksheet.getCell(4, 28).value === extensionHeaders[2] ? value(28) : null),
-      allowance: cleanText(worksheet.getCell(4, 29).value === extensionHeaders[3] ? value(29) : null),
-      jobDescriptionUrl: cleanText(worksheet.getCell(4, 30).value === extensionHeaders[4] ? value(30, true) : null),
-      companyPageUrl: cleanText(worksheet.getCell(4, 31).value === extensionHeaders[5] ? value(31, true) : null),
-      companyWebsiteUrl: cleanText(worksheet.getCell(4, 32).value === extensionHeaders[6] ? value(32, true) : null),
-      phone: cleanText(worksheet.getCell(4, 33).value === extensionHeaders[7] ? value(33) : null),
-      email: cleanText(worksheet.getCell(4, 34).value === extensionHeaders[8] ? value(34) : null),
-
+      interestedPositions: cleanText(
+        worksheet.getCell(4, 26).value === extensionHeaders[0]
+          ? value(26)
+          : null,
+      ),
+      appliedPositions: cleanText(
+        worksheet.getCell(4, 27).value === extensionHeaders[1]
+          ? value(27)
+          : null,
+      ),
+      travelNotes: cleanText(
+        worksheet.getCell(4, 28).value === extensionHeaders[2]
+          ? value(28)
+          : null,
+      ),
+      allowance: cleanText(
+        worksheet.getCell(4, 29).value === extensionHeaders[3]
+          ? value(29)
+          : null,
+      ),
+      allowanceAmount: cleanText(
+        worksheet.getCell(4, 35).value === extensionHeaders[9]
+          ? value(35)
+          : null,
+      ),
+      allowanceUnit: cleanText(
+        worksheet.getCell(4, 36).value === extensionHeaders[10]
+          ? value(36)
+          : null,
+      ),
+      jobDescriptionUrl: cleanText(
+        worksheet.getCell(4, 30).value === extensionHeaders[4]
+          ? value(30, true)
+          : null,
+      ),
+      companyPageUrl: cleanText(
+        worksheet.getCell(4, 31).value === extensionHeaders[5]
+          ? value(31, true)
+          : null,
+      ),
+      companyWebsiteUrl: cleanText(
+        worksheet.getCell(4, 32).value === extensionHeaders[6]
+          ? value(32, true)
+          : null,
+      ),
+      phone: cleanText(
+        worksheet.getCell(4, 33).value === extensionHeaders[7]
+          ? value(33)
+          : null,
+      ),
+      email: cleanText(
+        worksheet.getCell(4, 34).value === extensionHeaders[8]
+          ? value(34)
+          : null,
+      ),
     };
     const parsed = companyRecordSchema.safeParse(candidate);
     if (!parsed.success)

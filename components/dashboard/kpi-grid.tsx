@@ -1,6 +1,6 @@
 import { Card } from '@/components/ui/card';
 import { Icon } from '@/components/ui/icon';
-import { daysUntil } from '@/lib/companies/analytics';
+import { daysUntil, followUpGroup } from '@/lib/companies/analytics';
 import type { CompanyRecord } from '@/types/company';
 
 interface KpiItem {
@@ -22,14 +22,17 @@ export function KpiGrid({ records }: { records: CompanyRecord[] }) {
       record.userStatus === 'รับแล้ว',
   ).length;
   const followUp = records.filter(
-    (record) =>
-      record.followUpAt !== null &&
-      record.userStatus !== 'รับแล้ว' &&
-      record.userStatus !== 'ไม่รับ',
+    (record) => followUpGroup(record) !== null,
   ).length;
   const deadline30 = records.filter((record) => {
     const days = daysUntil(record.applicationDeadline);
-    return (record.announcementStatus === 'เปิดรับ' || record.announcementStatus === 'Rolling') && days !== null && days >= 0 && days <= 30;
+    return (
+      (record.announcementStatus === 'เปิดรับ' ||
+        record.announcementStatus === 'Rolling') &&
+      days !== null &&
+      days >= 0 &&
+      days <= 30
+    );
   }).length;
 
   const items: KpiItem[] = [
@@ -51,8 +54,8 @@ export function KpiGrid({ records }: { records: CompanyRecord[] }) {
     },
     {
       id: 'followUp',
-      labelDesktop: 'ต้องติดตาม',
-      labelMobile: 'ต้องติดตาม',
+      labelDesktop: 'ติดตามภายใน 7 วัน',
+      labelMobile: 'ติดตาม 7 วัน',
       value: followUp,
       icon: 'notifications_active',
       iconClassName: 'text-on-status-warning-bg',
@@ -91,7 +94,17 @@ export function KpiGrid({ records }: { records: CompanyRecord[] }) {
             />
           </div>
           <p className="font-headline text-headline-lg-mobile lg:text-headline-lg text-text-primary tabular-nums">
-            {item.value}
+            {item.id === 'followUp' ? (
+              <a
+                className="hover:underline focus-visible:outline focus-visible:outline-accent"
+                href="#follow-up-panel"
+                aria-label={`ดูรายการติดตาม ${item.value} รายการ`}
+              >
+                {item.value}
+              </a>
+            ) : (
+              item.value
+            )}
           </p>
         </Card>
       ))}

@@ -37,6 +37,8 @@ export function matchesSearch(record: CompanyRecord, query: string) {
       record.appliedPositions,
       record.travelNotes,
       record.allowance,
+      record.allowanceAmount,
+      record.allowanceUnit,
       record.jobDescriptionUrl,
       record.companyPageUrl,
       record.companyWebsiteUrl,

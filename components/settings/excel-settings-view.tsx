@@ -53,7 +53,7 @@ type DiffField = {
   excelDisplay: string;
 };
 
-const FIELD_LABELS: Partial<Record<keyof CompanyInput, string>> = {
+const FIELD_LABELS: Record<keyof CompanyInput, string> = {
   companyName: 'ชื่อบริษัท',
   openPrograms: 'ตำแหน่ง / โครงการ',
   techRoles: 'สายงาน',
@@ -65,6 +65,29 @@ const FIELD_LABELS: Partial<Record<keyof CompanyInput, string>> = {
   personalNotes: 'หมายเหตุ',
   thailandLocation: 'ที่ตั้ง',
   workMode: 'รูปแบบทำงาน',
+  fullCompanyName: 'ชื่อเต็ม',
+  business: 'ธุรกิจ',
+  contact: 'ข้อมูลติดต่อ',
+  applicationUrl: 'ลิงก์สมัคร',
+  applicationWindow: 'ช่วงเปิดรับ',
+  internshipPeriod: 'ช่วงฝึกงาน',
+  programTypes: 'ประเภทโปรแกรม',
+  qualificationsNotes: 'คุณสมบัติ / หมายเหตุประกาศ',
+  primarySourceUrl: 'แหล่งอ้างอิงหลัก',
+  secondarySourceUrl: 'แหล่งอ้างอิงเสริม',
+  verifiedAt: 'วันที่ตรวจข้อมูล',
+  evidenceLevel: 'ระดับหลักฐาน',
+  interestedPositions: 'ตำแหน่งที่สนใจ',
+  appliedPositions: 'ตำแหน่งที่สมัคร',
+  travelNotes: 'การเดินทาง / ความปลอดภัย',
+  allowance: 'เบี้ยเลี้ยง / สวัสดิการ',
+  allowanceAmount: 'จำนวนเบี้ยเลี้ยง',
+  allowanceUnit: 'หน่วยเบี้ยเลี้ยง',
+  jobDescriptionUrl: 'ลิงก์รายละเอียดงาน',
+  companyPageUrl: 'หน้าเพจ',
+  companyWebsiteUrl: 'เว็บไซต์',
+  phone: 'เบอร์โทร',
+  email: 'อีเมล',
 };
 
 const DATE_KEYS = new Set<keyof CompanyInput>([
@@ -90,7 +113,7 @@ function formatDiffValue(key: keyof CompanyInput, value: unknown): string {
   return '—';
 }
 
-function computeDiffFields(conflict: ConflictState): DiffField[] {
+export function computeDiffFields(conflict: ConflictState): DiffField[] {
   const latest = conflict.latestRecord;
   if (!latest) return [];
   const keys = Object.keys(FIELD_LABELS) as (keyof CompanyInput)[];
@@ -158,7 +181,9 @@ export function ExcelSettingsView({
   const syncDateTime = hydrated ? formatThaiDateTime(lastSyncedAt) : '—';
   const syncTimeShort = hydrated ? formatThaiTime(lastSyncedAt) : '--:--';
   const backupDateTime =
-    hydrated && lastBackupAt ? formatThaiDateTime(lastBackupAt) : 'พร้อมสำรองก่อนบันทึก';
+    hydrated && lastBackupAt
+      ? formatThaiDateTime(lastBackupAt)
+      : 'พร้อมสำรองก่อนบันทึก';
   const backupTimeShort =
     hydrated && lastBackupAt ? formatThaiTime(lastBackupAt) : null;
 
@@ -310,11 +335,7 @@ export function ExcelSettingsView({
             onClick={onSync}
             className="w-full lg:w-auto"
           >
-            <Icon
-              name="sync"
-              size={18}
-              className="hidden lg:inline-block"
-            />
+            <Icon name="sync" size={18} className="hidden lg:inline-block" />
             <span>{syncing ? 'กำลังซิงก์...' : 'ซิงก์ตอนนี้'}</span>
           </Button>
 
@@ -389,9 +410,7 @@ export function ExcelSettingsView({
                 <span className="hidden lg:inline">
                   พบความต่างระหว่างข้อมูลในแอปกับไฟล์ Excel กรุณาเลือกค่าที่ต้องการเก็บ
                 </span>
-                <span className="lg:hidden">
-                  เลือกค่าที่ต้องการเก็บในแต่ละฟิลด์
-                </span>
+                <span className="lg:hidden">เลือกค่าที่ต้องการเก็บในแต่ละฟิลด์</span>
               </p>
             </div>
 
@@ -508,7 +527,8 @@ export function ExcelSettingsView({
             </div>
           ) : (
             <p className="font-body text-body-md text-text-secondary">
-              ไฟล์ Excel ถูกอัปเดตจากภายนอก กด “ยืนยันค่าที่เลือก” เพื่อบันทึกข้อมูลที่คุณกรอกลงรุ่นล่าสุด หรือ “ยกเลิก” เพื่อใช้ข้อมูลจาก Excel
+              ไฟล์ Excel ถูกอัปเดตจากภายนอก กด “ยืนยันค่าที่เลือก”
+              เพื่อบันทึกข้อมูลที่คุณกรอกลงรุ่นล่าสุด หรือ “ยกเลิก” เพื่อใช้ข้อมูลจาก Excel
             </p>
           )}
 
@@ -556,7 +576,9 @@ export function ExcelSettingsView({
         >
           <legend className="sr-only">เลือกธีม</legend>
           {THEME_OPTIONS.map((option) => {
-            const active = hydrated ? preference === option.value : option.value === 'light';
+            const active = hydrated
+              ? preference === option.value
+              : option.value === 'light';
             return (
               <label
                 key={option.value}
