@@ -1,7 +1,126 @@
-# Tech Internship Tracker
+<div align="center">
+  <h1>Tech Intern Tracker</h1>
+  <p>ติดตามบริษัท กำหนดส่ง และสถานะสมัครฝึกงานสายเทค โดยใช้ไฟล์ Excel ในเครื่องเป็นแหล่งข้อมูล</p>
+  <p>
+    <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue"></a>
+    <a href="package.json"><img alt="Node.js 22.13 ขึ้นไป" src="https://img.shields.io/badge/Node.js-22.13%2B-339933"></a>
+  </p>
+  <p>
+    <a href="docs/README.md">คู่มือ</a> ·
+    <a href="#เริ่มใช้งาน">เริ่มใช้งาน</a> ·
+    <a href="#วิธีใช้งาน">วิธีใช้งาน</a> ·
+    <a href="#ร่วมพัฒนา">ร่วมพัฒนา</a> ·
+    <a href="https://github.com/01aptx01/tech-intern-tracker/issues">แจ้งปัญหาหรือเสนอฟีเจอร์</a>
+  </p>
+</div>
 
-A local-first internship tracker that reads and writes an Excel workbook.
+## เกี่ยวกับโปรเจกต์
 
-See the [documentation](./docs/README.md) for setup, workbook requirements, development, and the accessibility audit.
+Tech Intern Tracker เป็นเว็บแอปสำหรับจัดการข้อมูลสมัครฝึกงานและสหกิจสายเทคในประเทศไทย ค้นหาบริษัท กรองตำแหน่ง ดูกำหนดส่ง และบันทึกความคืบหน้าได้จากหน้าเว็บ ข้อมูลอ่านและเขียนกลับไปยัง workbook `.xlsx` ที่กำหนดไว้บนเครื่อง
 
-[MIT license](./LICENSE)
+โปรเจกต์ออกแบบสำหรับ **ผู้ใช้คนเดียวบนเครื่องเดียว** เซิร์ฟเวอร์เปิดที่ `127.0.0.1` และไม่มีระบบบัญชีผู้ใช้ ฐานข้อมูล หรือ cloud sync การเปลี่ยนแปลงที่ยังไม่ได้กด Save ใน Excel จะยังไม่ปรากฏในแอป
+
+## สิ่งที่ทำได้
+
+- **ภาพรวม:** ดูจำนวนบริษัท สถานะสมัคร รายการที่ต้องติดตาม กำหนดส่งภายใน 30 วัน และกราฟสรุปข้อมูล
+- **รายชื่อบริษัท:** ค้นหา กรอง เรียงลำดับ เลือกคอลัมน์บน desktop และดูรายการแบบการ์ดบน mobile
+- **ติดตามการสมัคร:** เพิ่ม แก้ไข หรือลบบริษัท และเปลี่ยนสถานะสมัครจากรายการได้
+- **Excel และการตั้งค่า:** อ่านข้อมูลที่บันทึกจาก Excel ซิงก์ด้วยตนเอง ดาวน์โหลด workbook และเลือกธีมสว่าง มืด หรือตามระบบ
+- **ดูแลข้อมูล:** ตรวจไฟล์ที่ถูกล็อก ตรวจ version ก่อนเขียน และสำรองข้อมูลก่อนแก้ไข workbook
+
+### หน้าจอการใช้งาน
+
+ภาพด้านล่างจับจากแอปที่รันบนเครื่องด้วย workbook จำลอง 2 บริษัท เมื่อวันที่ 2 ธันวาคม 2026 ตัวเลขและกำหนดส่งขึ้นอยู่กับข้อมูลและวันที่ใช้งานจริง ภาพจาก development server จึงมีไอคอนเครื่องมือ Next.js ที่มุมหน้าจอ
+
+**ภาพรวม** — ดูกำหนดส่ง สถานะประกาศ และจำนวนตามสายงาน
+
+![หน้าภาพรวมพร้อมตัวเลขและกราฟจากข้อมูลตัวอย่าง](docs/screenshots/current-overview.jpg)
+
+**บริษัท** — ค้นหา กรอง เรียง และเปลี่ยนสถานะจากตาราง
+
+![หน้ารายชื่อบริษัทพร้อมตัวกรองและสถานะสมัคร](docs/screenshots/current-companies.jpg)
+
+**จัดการข้อมูลบริษัท** — เปิดฟอร์มเพื่อแก้ข้อมูลประกาศและบันทึกส่วนตัว
+
+![ฟอร์มแก้ไขบริษัทและสถานะการสมัคร](docs/screenshots/current-editor.jpg)
+
+**Excel และการตั้งค่า** — ดูสถานะซิงก์ สำรองข้อมูล และเลือกธีม
+
+![หน้า Excel และการตั้งค่า](docs/screenshots/current-settings.jpg)
+
+[ดูภาพเมนูคอลัมน์ สถานะสมัคร ธีมมืด และหน้าจอมือถือทั้งหมด](docs/screenshots/README.md)
+
+## เริ่มใช้งาน
+
+### สิ่งที่ต้องมี
+
+- Windows 10 หรือ 11 และ Node.js **22.13.0 ขึ้นไป** พร้อม npm
+- ไฟล์ `.xlsx` ที่ตรงตาม [โครงสร้าง workbook](docs/guide.md#excel-workbook-contract) หรือใช้ template ที่ให้มา
+- Microsoft Excel เป็นตัวเลือกเสริม; ปิดไฟล์ใน Excel ก่อนให้แอปเขียนข้อมูล หากไฟล์ถูกล็อก
+
+### ติดตั้งและเปิดแอป
+
+ตัวอย่างต่อไปนี้ใช้ PowerShell บน Windows:
+
+```powershell
+git clone https://github.com/01aptx01/tech-intern-tracker.git
+Set-Location tech-intern-tracker
+npm ci
+Copy-Item .env.example .env.local
+```
+
+คัดลอก [workbook ตัวอย่าง](templates/tech-internship-tracker-template.xlsx) ไปยังที่เก็บข้อมูลส่วนตัวนอก repository แล้วแก้ `.env.local` ให้ชี้ไปยังไฟล์สำเนาด้วย **absolute path**:
+
+```dotenv
+EXCEL_FILE_PATH=C:\absolute\path\to\internships.xlsx
+EXCEL_BACKUP_DIR=C:\absolute\path\to\backups
+APP_ORIGIN=http://127.0.0.1:3000
+```
+
+หากไม่กำหนด `EXCEL_BACKUP_DIR` ระบบใช้โฟลเดอร์ `backups` ข้างไฟล์ workbook จากนั้นตรวจการตั้งค่าและเริ่มเซิร์ฟเวอร์:
+
+```powershell
+npm run verify:environment
+npm run inspect:workbook
+npm run dev
+```
+
+เปิด [http://127.0.0.1:3000](http://127.0.0.1:3000) ในเบราว์เซอร์ Template มีข้อมูลจำลองสำหรับทดลอง ควรแทนที่ด้วยข้อมูลของตนเองก่อนใช้งานจริง
+
+## วิธีใช้งาน
+
+1. เปิด **ภาพรวม** เพื่อดูกำหนดส่งและความคืบหน้า แล้วเลือก **บริษัท** เพื่อค้นหาหรือกรองรายการ
+2. กด **เพิ่มบริษัท** หรือเปิดรายการบริษัทเพื่อแก้ไขข้อมูลและสถานะ จากนั้นบันทึกลง Excel
+3. เมื่อต้องการแก้ใน Excel ให้บันทึกและปิดไฟล์ก่อนกลับมาแก้ในแอป ระบบจะอ่านการเปลี่ยนแปลงที่บันทึกแล้ว; ใช้ **ซิงก์ตอนนี้** ในหน้าการตั้งค่าเพื่อตรวจด้วยตนเอง
+4. หากไฟล์ถูกล็อก ให้ปิด Excel แล้วลองอีกครั้ง หากข้อมูลขัดแย้ง ให้ตรวจข้อมูลล่าสุดก่อนเลือกค่าที่ต้องการบันทึก
+
+อย่าเปลี่ยนชื่อชีต แถวหัวตาราง หรือคอลัมน์ `_record_id` ใน workbook ดู [รายละเอียดฟิลด์ การสำรองและกู้คืน และวิธีแก้ปัญหา](docs/guide.md)
+
+## การทำงานของข้อมูล
+
+```text
+เบราว์เซอร์ ↔ Next.js API ↔ Excel repository ↔ workbook .xlsx
+                                ├─ ตรวจ version และ file lock
+                                ├─ สำรองก่อนเขียนและตรวจไฟล์ชั่วคราว
+                                └─ เฝ้าดูการเปลี่ยนแปลง → แจ้งเบราว์เซอร์
+```
+
+แอปใช้ Next.js, React และ TypeScript สำหรับเว็บ; ExcelJS สำหรับจัดการ workbook; Zod สำหรับตรวจข้อมูล; และ TanStack Query ร่วมกับ Server-Sent Events สำหรับอัปเดตข้อมูลฝั่งเบราว์เซอร์ มีการตรวจซ้ำเป็นระยะเมื่อเปิดแอปอยู่
+
+Workbook และ `.env.local` ควรเก็บเป็นข้อมูลส่วนตัว อย่านำรหัสผ่านหรือข้อมูลสำคัญใส่ repository; `.gitignore` ช่วยละเว้นไฟล์ภายใน repository แต่ไม่ลบไฟล์ที่ถูกติดตามโดย Git ไปแล้ว
+
+## ร่วมพัฒนา
+
+```powershell
+npm run lint
+npm run typecheck
+npm test
+npm run test:integration
+npm run build
+```
+
+ชุดทดสอบสร้าง workbook ชั่วคราวสำหรับตรวจการทำงาน ดู [เอกสารทั้งหมด](docs/README.md) และ [ผลตรวจ accessibility ในอดีต](docs/audits/accessibility-2026-09.md) ซึ่งระบุขอบเขตและเวอร์ชันที่ตรวจไว้ หากพบปัญหาหรือมีข้อเสนอแนะ สามารถเปิด [GitHub issue](https://github.com/01aptx01/tech-intern-tracker/issues) พร้อมขั้นตอนทำซ้ำได้
+
+## สัญญาอนุญาต
+
+เผยแพร่ภายใต้ [MIT License](LICENSE)

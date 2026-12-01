@@ -77,49 +77,7 @@ The web app is the safest place to add, edit, or delete rows because it preserve
 
 ## Interface preview
 
-Screenshots captured directly from the running local dashboard at `http://127.0.0.1:3000`. All interface statistics and records are calculated live from the configured workbook.
-
-### 1. Dashboard overview and KPI metrics
-
-The header and hero area feature real-time two-way synchronization status, a manual sync trigger, light/dark theme toggle, and 5 key KPI metric cards summarizing total companies, active recruitment windows, impending deadlines, and application statuses.
-
-![Dashboard overview and KPI metric cards](./screenshots/01-dashboard-overview.png)
-
-### 2. Searchable company directory
-
-Interactive directory table featuring real-time search (`Ctrl+K`), custom column visibility toggles, sortable headers, tech stack tags, announcement badges, inline user-application status dropdowns, and pagination.
-
-![Searchable company directory and data table](./screenshots/02-company-directory.png)
-
-### 3. Multi-criteria advanced filtering
-
-Comprehensive filter popover supporting simultaneous filtering across announcement statuses, personal application statuses, tech focus areas, program types (Summer, Co-op, Internship), evidence ratings (A/B/C), work arrangements (On-site, Hybrid, Remote), and deadline ranges.
-
-![Advanced filter controls](./screenshots/03-advanced-filters.png)
-
-### 4. Read-only company detail dossier
-
-Centered modal dialog presenting a clean, structured, read-only dossier for any company clicked from the directory table. It organizes key details into focused cards: top metadata and status badges, opportunity timeline & deadline countdowns, program qualification requirements, corporate profile, contact channels, and personal tracking notes. Clicking the **แก้ไขข้อมูล (Edit)** button transitions smoothly into the editing form.
-
-![Company detail dossier view](./screenshots/04-company-detail-modal.png)
-
-### 5. Company tracking editor and creator
-
-Comprehensive editor form accessible either by clicking **แก้ไขข้อมูล (Edit)** from the dossier view or via the **+ เพิ่มบริษัท (Add Company)** header action. Features field validations, date pickers, multi-select tag inputs, direct Excel column mappings, and a **← ดูข้อมูล** button to return to the read-only view.
-
-![Company editor and tracking form](./screenshots/05-company-editor.png)
-
-### 6. Visual analytics and role distribution
-
-Visual charts displaying the distribution of company announcement statuses (donut chart) and the most prevalent tech roles across all recorded companies (horizontal bar chart).
-
-![Visual analytics charts](./screenshots/06-analytics-charts.png)
-
-### 7. Impending deadline tracking
-
-Priority deadline panel showing upcoming application closing dates within the next 30 days, complete with countdown indicators and quick-navigation links to company details.
-
-![Impending application deadlines panel](./screenshots/07-deadline-tracker.png)
+See the [current feature screenshots](./screenshots/README.md), captured from the running application with a mock workbook. The images show desktop, mobile, menus, the company editor, Excel settings, and dark theme.
 
 ## Excel workbook contract
 
