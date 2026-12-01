@@ -23,6 +23,7 @@ export function getUserStatusTone(status: UserStatus): BadgeTone {
     case 'รับแล้ว':
       return 'success';
     case 'ติดต่อแล้ว':
+    case 'สมัครแล้ว รอการติดต่อ':
     case 'กำลังดำเนินการ':
       return 'info';
     case 'เลยช่วง':

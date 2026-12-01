@@ -12,7 +12,7 @@ export const RECORD_ID_COLUMN = 23;
 export const TECHNICAL_HEADER = '_record_id';
 export const FULL_COMPANY_NAME_COLUMN = 24;
 export const OPEN_PROGRAMS_COLUMN = 25;
-export const LAST_DATA_COLUMN = OPEN_PROGRAMS_COLUMN;
+export const LAST_DATA_COLUMN = 34;
 
 export const coreHeaders = [
   'ลำดับ',
@@ -45,6 +45,18 @@ export const allHeaders = [
   'โครงการที่เปิดรับ',
 ] as const;
 
+export const extensionHeaders = [
+  'ตำแหน่งที่สนใจ',
+  'ตำแหน่งที่สมัคร',
+  'การเดินทางและความปลอดภัย',
+  'เบี้ยเลี้ยงและสวัสดิการ',
+  'ลิงก์รายละเอียดงาน',
+  'ลิงก์หน้าเพจ',
+  'เว็บไซต์บริษัท',
+  'เบอร์โทร',
+  'อีเมลติดต่อ',
+] as const;
+
 export const fieldColumns = {
   order: 1,
   companyName: 2,
@@ -70,6 +82,16 @@ export const fieldColumns = {
   contactedAt: 20,
   followUpAt: 21,
   personalNotes: 22,
+  interestedPositions: 26,
+  appliedPositions: 27,
+  travelNotes: 28,
+  allowance: 29,
+  jobDescriptionUrl: 30,
+  companyPageUrl: 31,
+  companyWebsiteUrl: 32,
+  phone: 33,
+  email: 34,
+
   id: 23,
 } as const;
 

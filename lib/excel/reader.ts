@@ -14,6 +14,7 @@ import type { CompanyRecord, WorkbookSnapshot } from '@/types/company';
 import { getExcelConfig } from './config';
 import {
   DATA_START_ROW,
+  extensionHeaders,
   FULL_COMPANY_NAME_COLUMN,
   MAIN_SHEET,
   OPEN_PROGRAMS_COLUMN,
@@ -275,6 +276,16 @@ export async function loadWorkbookState(
       contactedAt: excelDateToDateOnly(value(20)),
       followUpAt: excelDateToDateOnly(value(21)),
       personalNotes: cleanText(value(22)),
+      interestedPositions: cleanText(worksheet.getCell(4, 26).value === extensionHeaders[0] ? value(26) : null),
+      appliedPositions: cleanText(worksheet.getCell(4, 27).value === extensionHeaders[1] ? value(27) : null),
+      travelNotes: cleanText(worksheet.getCell(4, 28).value === extensionHeaders[2] ? value(28) : null),
+      allowance: cleanText(worksheet.getCell(4, 29).value === extensionHeaders[3] ? value(29) : null),
+      jobDescriptionUrl: cleanText(worksheet.getCell(4, 30).value === extensionHeaders[4] ? value(30, true) : null),
+      companyPageUrl: cleanText(worksheet.getCell(4, 31).value === extensionHeaders[5] ? value(31, true) : null),
+      companyWebsiteUrl: cleanText(worksheet.getCell(4, 32).value === extensionHeaders[6] ? value(32, true) : null),
+      phone: cleanText(worksheet.getCell(4, 33).value === extensionHeaders[7] ? value(33) : null),
+      email: cleanText(worksheet.getCell(4, 34).value === extensionHeaders[8] ? value(34) : null),
+
     };
     const parsed = companyRecordSchema.safeParse(candidate);
     if (!parsed.success)

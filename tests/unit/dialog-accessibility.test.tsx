@@ -58,7 +58,7 @@ describe('accessible modal lifecycle', () => {
     ).toBeRequired();
     expect(screen.getByRole('textbox', { name: /ชื่อบริษัท/ })).toHaveFocus();
     await userEvent.click(
-      screen.getByRole('button', { name: /รายละเอียดเพิ่มเติมใน Excel/ }),
+      screen.getByRole('button', { name: /รายละเอียดเพิ่มเติม/ }),
     );
     expect(screen.getByRole('textbox', { name: /ชื่อเต็ม/ })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /ระดับหลักฐาน/ })).toBeRequired();

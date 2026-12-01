@@ -53,6 +53,16 @@ export const companyInputSchema = z
     contactedAt: dateOnly,
     followUpAt: dateOnly,
     personalNotes: nullableText(5_000),
+    interestedPositions: nullableText(2_000),
+    appliedPositions: nullableText(2_000),
+    travelNotes: nullableText(2_000),
+    allowance: nullableText(2_000),
+    jobDescriptionUrl: httpUrl,
+    companyPageUrl: httpUrl,
+    companyWebsiteUrl: httpUrl,
+    phone: nullableText(2_000),
+    email: nullableText(2_000),
+
   })
   .strict();
 

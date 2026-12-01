@@ -24,6 +24,16 @@ export const emptyCompanyInput = (): CompanyInput => ({
   contactedAt: null,
   followUpAt: null,
   personalNotes: null,
+  interestedPositions: null,
+  appliedPositions: null,
+  travelNotes: null,
+  allowance: null,
+  jobDescriptionUrl: null,
+  companyPageUrl: null,
+  companyWebsiteUrl: null,
+  phone: null,
+  email: null,
+
 });
 
 export function recordToInput(record: CompanyRecord): CompanyInput {

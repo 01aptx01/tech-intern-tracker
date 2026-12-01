@@ -44,6 +44,38 @@ afterEach(async () => {
 });
 
 describe('Excel repository round-trip', () => {
+  it('saves new fields in a legacy workbook and reads them back', async () => {
+    const initial = await repository.initialize();
+    const changes = {
+      interestedPositions: 'Frontend; Backend', appliedPositions: 'Frontend',
+      travelNotes: 'BTS แล้วเดิน 10 นาที', allowance: '500 บาท/วัน',
+      jobDescriptionUrl: 'https://example.com/jobs/1', companyPageUrl: 'https://example.com/page',
+      companyWebsiteUrl: 'https://example.com', phone: '0812345678', email: 'hr@example.com',
+      userStatus: 'สมัครแล้ว รอการติดต่อ' as const,
+    };
+    const next = await repository.update(initial.records[0].id, initial.version, changes);
+    expect(next.records[0]).toMatchObject(changes);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(filePath);
+    const sheet = workbook.getWorksheet('บริษัทฝึกงาน')!;
+    expect(sheet.getCell('Z4').value).toBe('ตำแหน่งที่สนใจ');
+    expect(sheet.getCell('AD5').hyperlink).toBe(changes.jobDescriptionUrl);
+    expect(sheet.getCell('S5').dataValidation.formulae?.[0]).toContain('สมัครแล้ว รอการติดต่อ');
+  });
+
+  it('does not overwrite unrelated columns in a legacy workbook', async () => {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(filePath);
+    workbook.getWorksheet('บริษัทฝึกงาน')!.getCell('Z4').value = 'ข้อมูลส่วนตัว';
+    workbook.getWorksheet('บริษัทฝึกงาน')!.getCell('Z5').value = 'เก็บไว้';
+    await workbook.xlsx.writeFile(filePath);
+    const initial = await repository.initialize();
+    await expect(repository.update(initial.records[0].id, initial.version, { allowance: '500' })).rejects.toThrow('คอลัมน์ 26');
+    const unchanged = new ExcelJS.Workbook();
+    await unchanged.xlsx.readFile(filePath);
+    expect(unchanged.getWorksheet('บริษัทฝึกงาน')!.getCell('Z5').value).toBe('เก็บไว้');
+  });
+
   it('repairs invalid or duplicate record IDs', async () => {
     await createTestWorkbook(filePath, { includeIds: true });
     const workbook = new ExcelJS.Workbook();
@@ -112,6 +144,16 @@ describe('Excel repository round-trip', () => {
       contactedAt: null,
       followUpAt: null,
       personalNotes: null,
+      interestedPositions: null,
+      appliedPositions: null,
+      travelNotes: null,
+      allowance: null,
+      jobDescriptionUrl: null,
+      companyPageUrl: null,
+      companyWebsiteUrl: null,
+      phone: null,
+      email: null,
+
     });
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(filePath);

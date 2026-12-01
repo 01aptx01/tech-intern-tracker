@@ -16,7 +16,8 @@ export function KpiGrid({ records }: { records: CompanyRecord[] }) {
   const total = records.length;
   const applied = records.filter(
     (record) =>
-      record.userStatus === 'ติดต่อแล้ว' ||
+      record.userStatus === 'สมัครแล้ว รอการติดต่อ' ||
+      record.userStatus === 'ไม่รับ' ||
       record.userStatus === 'กำลังดำเนินการ' ||
       record.userStatus === 'รับแล้ว',
   ).length;
@@ -28,7 +29,7 @@ export function KpiGrid({ records }: { records: CompanyRecord[] }) {
   ).length;
   const deadline30 = records.filter((record) => {
     const days = daysUntil(record.applicationDeadline);
-    return days !== null && days >= 0 && days <= 30;
+    return (record.announcementStatus === 'เปิดรับ' || record.announcementStatus === 'Rolling') && days !== null && days >= 0 && days <= 30;
   }).length;
 
   const items: KpiItem[] = [

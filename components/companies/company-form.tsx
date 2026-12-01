@@ -113,6 +113,8 @@ export function CompanyForm({
   const techRoles = watch('techRoles') ?? [];
   const openPrograms = watch('openPrograms') ?? [];
   const programTypes = watch('programTypes') ?? [];
+  const phone = watch('phone');
+  const email = watch('email');
   const rawApplicationUrl = watch('applicationUrl');
   const applicationUrl =
     typeof rawApplicationUrl === 'string' ? rawApplicationUrl.trim() : '';
@@ -335,6 +337,12 @@ export function CompanyForm({
                     </SelectInput>
                   </FormField>
 
+                  <FormField label="ตำแหน่งที่สนใจ" className="col-span-2">
+                    <TextInput {...register('interestedPositions')} placeholder="เช่น Frontend Intern; Data Intern" />
+                  </FormField>
+                  <FormField label="ตำแหน่งที่สมัครแล้ว" className="col-span-2" hint="ระบุหลายตำแหน่งและสถานะเพิ่มเติมในหมายเหตุได้">
+                    <TextInput {...register('appliedPositions')} placeholder="เช่น Frontend Intern" />
+                  </FormField>
                   <FormField label="วันที่ติดต่อ">
                     <TextInput
                       type="date"
@@ -369,7 +377,7 @@ export function CompanyForm({
                   aria-expanded={showMoreFields}
                   className="flex items-center justify-between min-h-11 px-3 -mx-3 rounded-[8px] hover:bg-surface-subtle text-text-secondary font-label text-label-md cursor-pointer transition-colors duration-state-change"
                 >
-                  <span>รายละเอียดเพิ่มเติมใน Excel (ที่ตั้ง ลิงก์ แหล่งข้อมูล)</span>
+                  <span>รายละเอียดเพิ่มเติม (การเดินทาง เบี้ยเลี้ยง ลิงก์ และการติดต่อ)</span>
                   <Icon
                     name={showMoreFields ? 'expand_less' : 'expand_more'}
                     size={20}
@@ -398,6 +406,12 @@ export function CompanyForm({
                     <TextInput {...register('thailandLocation')} />
                   </FormField>
 
+                  <FormField label="การเดินทาง / ความปลอดภัย" className="col-span-2">
+                    <TextareaInput rows={2} {...register('travelNotes')} placeholder="เส้นทาง เวลาเดินทาง จุดต่อรถ หรือข้อควรระวัง" />
+                  </FormField>
+                  <FormField label="เบี้ยเลี้ยง / สวัสดิการ" className="col-span-2">
+                    <TextareaInput rows={2} {...register('allowance')} placeholder="เช่น 500 บาท/วัน ค่าเดินทาง หรือยังไม่ทราบ" />
+                  </FormField>
                   <FormField label="รูปแบบทำงาน">
                     <TextInput
                       {...register('workMode')}
@@ -477,6 +491,36 @@ export function CompanyForm({
                     </div>
                   </FormField>
 
+                  <FormField label="ลิงก์ Job Description" error={errors.jobDescriptionUrl?.message} className="col-span-2">
+                    <TextInput type="url" {...register('jobDescriptionUrl')} placeholder="https://..." hasError={Boolean(errors.jobDescriptionUrl)} />
+                  </FormField>
+                  <FormField label="ลิงก์หน้าเพจบริษัท" error={errors.companyPageUrl?.message} className="col-span-2">
+                    <TextInput type="url" {...register('companyPageUrl')} placeholder="https://..." hasError={Boolean(errors.companyPageUrl)} />
+                  </FormField>
+                  <FormField label="เว็บไซต์บริษัท" error={errors.companyWebsiteUrl?.message} className="col-span-2">
+                    <TextInput type="url" {...register('companyWebsiteUrl')} placeholder="https://..." hasError={Boolean(errors.companyWebsiteUrl)} />
+                  </FormField>
+                  <FormField label="เบอร์โทร">
+                    <TextInput type="tel" {...register('phone')} placeholder="เบอร์โทรติดต่อ" />
+                  </FormField>
+                  <FormField label="อีเมลติดต่อ">
+                    <TextInput type="text" {...register('email')} placeholder="อีเมลติดต่อ" />
+                  </FormField>
+                  <div className="col-span-2 flex flex-wrap gap-3" aria-label="ช่องทางติดต่อและลิงก์">
+                    {([
+                      ['jobDescriptionUrl', 'เปิด Job Description'],
+                      ['companyPageUrl', 'เปิดหน้าเพจ'],
+                      ['companyWebsiteUrl', 'เปิดเว็บไซต์'],
+                      ['primarySourceUrl', 'เปิดแหล่งอ้างอิงหลัก'],
+                      ['secondarySourceUrl', 'เปิดแหล่งอ้างอิงเสริม'],
+                    ] as const).map(([field, label]) => {
+                      const value = watch(field);
+                      if (typeof value !== 'string' || !/^https?:\/\//i.test(value)) return null;
+                      return <a key={field} href={value} target="_blank" rel="noopener noreferrer" className="text-accent underline">{label}</a>;
+                    })}
+                    {typeof phone === 'string' && /^[+\d() .-]+$/.test(phone) && <a href={`tel:${phone}`} className="text-accent underline">โทรติดต่อ</a>}
+                    {typeof email === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && <a href={`mailto:${email}`} className="text-accent underline">ส่งอีเมล</a>}
+                  </div>
                   <FormField
                     label="ข้อมูลติดต่อ HR / บริษัท"
                     className="col-span-2"

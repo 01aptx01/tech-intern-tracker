@@ -27,7 +27,9 @@ export function roleCategoryCounts(records: CompanyRecord[]) {
 export function daysUntil(dateOnly: string | null, today = new Date()): number | null {
   if (!dateOnly) return null;
   const target = new Date(`${dateOnly}T12:00:00Z`);
-  const base = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 12));
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(today);
+  const part = (type: string) => Number(parts.find((item) => item.type === type)?.value);
+  const base = new Date(Date.UTC(part('year'), part('month') - 1, part('day'), 12));
   return Math.ceil((target.getTime() - base.getTime()) / 86_400_000);
 }
 

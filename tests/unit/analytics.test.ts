@@ -32,6 +32,16 @@ const record: CompanyRecord = {
   contactedAt: null,
   followUpAt: null,
   personalNotes: null,
+  interestedPositions: null,
+  appliedPositions: null,
+  travelNotes: null,
+  allowance: null,
+  jobDescriptionUrl: null,
+  companyPageUrl: null,
+  companyWebsiteUrl: null,
+  phone: null,
+  email: null,
+
 };
 describe('analytics', () => {
   it('classifies roles into all applicable groups', () =>
@@ -42,5 +52,8 @@ describe('analytics', () => {
     expect(
       dashboardAnalytics([record], new Date('2026-09-03T12:00:00Z')),
     ).toMatchObject({ total: 1, open: 1, deadline14: 1, inProgress: 1 }));
+  it('uses the Bangkok calendar date around midnight', () => {
+    expect(daysUntil('2026-09-04', new Date('2026-09-03T17:05:00Z'))).toBe(0);
+  });
   it('handles missing deadlines', () => expect(daysUntil(null)).toBeNull());
 });

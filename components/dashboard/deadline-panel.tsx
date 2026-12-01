@@ -31,7 +31,7 @@ export function DeadlinePanel({
   const upcoming = records
     .filter((record) => {
       const days = daysUntil(record.applicationDeadline);
-      return days !== null && days >= 0 && days <= 30;
+      return (record.announcementStatus === 'เปิดรับ' || record.announcementStatus === 'Rolling') && days !== null && days >= 0 && days <= 30;
     })
     .sort((a, b) =>
       (a.applicationDeadline ?? '').localeCompare(b.applicationDeadline ?? ''),

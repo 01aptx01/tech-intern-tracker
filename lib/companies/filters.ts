@@ -33,6 +33,16 @@ export function matchesSearch(record: CompanyRecord, query: string) {
       ...record.openPrograms,
       record.qualificationsNotes,
       record.personalNotes,
+      record.interestedPositions,
+      record.appliedPositions,
+      record.travelNotes,
+      record.allowance,
+      record.jobDescriptionUrl,
+      record.companyPageUrl,
+      record.companyWebsiteUrl,
+      record.phone,
+      record.email,
+
     ]
       .filter(Boolean)
       .join(' '),

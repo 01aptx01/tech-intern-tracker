@@ -9,6 +9,7 @@ import type { CompanyRecord } from '@/types/company';
 import type { WorkbookState } from './reader';
 import {
   DATA_START_ROW,
+  extensionHeaders,
   fieldColumns,
   HEADER_ROW,
   LAST_DATA_COLUMN,
@@ -33,6 +34,7 @@ const evidenceLevels = ['A', 'B', 'C'];
 const userStatuses = [
   'ไม่รับ',
   'ติดต่อแล้ว',
+  'สมัครแล้ว รอการติดต่อ',
   'กำลังดำเนินการ',
   'รับแล้ว',
   'เลยช่วง',
@@ -69,7 +71,10 @@ function setCell(
   if (
     field === 'applicationUrl' ||
     field === 'primarySourceUrl' ||
-    field === 'secondarySourceUrl'
+    field === 'secondarySourceUrl' ||
+    field === 'jobDescriptionUrl' ||
+    field === 'companyPageUrl' ||
+    field === 'companyWebsiteUrl'
   ) {
     const url = value as string | null;
     cell.value = url ? { text: url, hyperlink: url } : null;
@@ -340,11 +345,37 @@ export function prepareTechnicalIds(state: WorkbookState) {
     setDataValidations(worksheet, state.lastDataRow);
 }
 
+function prepareExtendedColumns(worksheet: ExcelJS.Worksheet, lastRow: number) {
+  extensionHeaders.forEach((header, index) => {
+    const column = 26 + index;
+    const current = worksheet.getCell(HEADER_ROW, column).value;
+    if (current !== header) {
+      const occupied = Array.from({ length: Math.max(worksheet.rowCount - HEADER_ROW + 1, 1) }, (_, row) =>
+        worksheet.getCell(HEADER_ROW + row, column).value,
+      ).some((value) => value !== null && value !== undefined && value !== '');
+      if (occupied) throw new AppError('INVALID_WORKBOOK', `คอลัมน์ ${column} มีข้อมูลอื่นอยู่ กรุณาย้ายข้อมูลก่อนเพิ่มช่องใหม่`, 500, false);
+      worksheet.getCell(HEADER_ROW, column).value = header;
+      worksheet.getColumn(column).width = 25;
+    }
+  });
+  // Replace only the application-status validation; preserve custom workbook rules.
+  const validations = (worksheet as unknown as { dataValidations: { model: Record<string, ExcelJS.DataValidation>; add: (address: string, validation: ExcelJS.DataValidation) => void } }).dataValidations;
+  for (const address of Object.keys(validations.model)) {
+    if (/^S\d+(?::S\d+)?$/i.test(address)) delete validations.model[address];
+  }
+  validations.add(`S${DATA_START_ROW}:S${Math.max(lastRow, DATA_START_ROW)}`, {
+    type: 'list', allowBlank: true, formulae: [`"${userStatuses.join(',')}"`],
+    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'สถานะผู้สมัครไม่ถูกต้อง',
+    error: 'เลือกสถานะของคุณจากรายการที่กำหนด หรือปล่อยว่าง',
+  });
+}
+
 export function preparePatch(
   state: WorkbookState,
   nextRecord: CompanyRecord,
   fields: (keyof CompanyRecord)[],
 ) {
+  prepareExtendedColumns(state.worksheet, state.lastDataRow);
   const rowNumber = state.rowById.get(nextRecord.id);
   if (!rowNumber)
     throw new AppError('RECORD_NOT_FOUND', 'ไม่พบรายการบริษัทนี้', 404, false);
@@ -353,6 +384,7 @@ export function preparePatch(
 }
 
 export function prepareAdd(state: WorkbookState, record: CompanyRecord) {
+  prepareExtendedColumns(state.worksheet, state.lastDataRow + 1);
   const rowNumber = Math.max(state.lastDataRow + 1, DATA_START_ROW);
   state.worksheet.insertRow(rowNumber, [], 'i');
   if (rowNumber > DATA_START_ROW)

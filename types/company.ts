@@ -10,6 +10,7 @@ export const evidenceLevels = ['A', 'B', 'C'] as const;
 export const userStatusValues = [
   'ไม่รับ',
   'ติดต่อแล้ว',
+  'สมัครแล้ว รอการติดต่อ',
   'กำลังดำเนินการ',
   'รับแล้ว',
   'เลยช่วง',
@@ -46,6 +47,16 @@ export interface CompanyRecord {
   contactedAt: string | null;
   followUpAt: string | null;
   personalNotes: string | null;
+  interestedPositions: string | null;
+  appliedPositions: string | null;
+  travelNotes: string | null;
+  allowance: string | null;
+  jobDescriptionUrl: string | null;
+  companyPageUrl: string | null;
+  companyWebsiteUrl: string | null;
+  phone: string | null;
+  email: string | null;
+
 }
 
 export type CompanyInput = Omit<CompanyRecord, 'id' | 'order'>;

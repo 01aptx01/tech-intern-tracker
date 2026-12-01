@@ -30,6 +30,16 @@ describe('recordToInput', () => {
       contactedAt: null,
       followUpAt: null,
       personalNotes: null,
+  interestedPositions: null,
+  appliedPositions: null,
+  travelNotes: null,
+  allowance: null,
+  jobDescriptionUrl: null,
+  companyPageUrl: null,
+  companyWebsiteUrl: null,
+  phone: null,
+  email: null,
+
     } satisfies CompanyRecord;
     const input = recordToInput(record);
     expect(input).not.toHaveProperty('id');
