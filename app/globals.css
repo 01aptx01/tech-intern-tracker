@@ -358,45 +358,12 @@ dialog.stitch-dialog:not([open]) {
   display: none;
 }
 
-/* Chart tooltip styling */
-.chart-tooltip {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 8px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 13px;
-  color: var(--text-primary);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
-}
-
-.chart-tooltip strong {
-  font-weight: 600;
-}
-
-.chart-tooltip span {
-  color: var(--text-secondary);
-}
-
 /* Search highlight mark */
 mark.stitch-highlight {
   background-color: var(--status-warning-bg);
   color: var(--on-status-warning-bg);
   border-radius: 3px;
   padding: 0 2px;
-}
-
-/* Spinner utility */
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.spin {
-  animation: spin 1s linear infinite;
 }
 
 /* Drawer & Bottom Sheet enter animations */
@@ -432,8 +399,7 @@ mark.stitch-highlight {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-drawer-enter,
-  .animate-sheet-enter,
-  .spin {
+  .animate-sheet-enter {
     animation: none;
   }
 }

@@ -1,32 +1,8 @@
 'use client';
 
-import type { ReactNode } from 'react';
 import { Card } from '@/components/ui/card';
 import { roleCategoryCounts } from '@/lib/companies/analytics';
 import { announcementStatuses, type AnnouncementStatus, type CompanyRecord } from '@/types/company';
-
-type ChartTooltipProps = {
-  active?: boolean;
-  label?: ReactNode;
-  payload?: ReadonlyArray<{
-    name?: ReactNode;
-    value?: ReactNode;
-    payload?: { category?: ReactNode; name?: ReactNode };
-  }>;
-};
-
-export function ChartTooltip({ active, label, payload }: ChartTooltipProps) {
-  const item = payload?.[0];
-  if (!active || !item) return null;
-  const title =
-    label ?? item.payload?.category ?? item.payload?.name ?? item.name;
-  return (
-    <div className="chart-tooltip" role="tooltip">
-      <strong>{title}</strong>
-      <span>จำนวน {item.value ?? 0} บริษัท</span>
-    </div>
-  );
-}
 
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * 14; // ~87.9646
 

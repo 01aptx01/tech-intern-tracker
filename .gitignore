@@ -1,5 +1,5 @@
-# dependencies
-/node_modules
+# Dependencies
+/node_modules/
 /.pnp
 .pnp.*
 .yarn/*
@@ -8,43 +8,40 @@
 !.yarn/releases
 !.yarn/versions
 
-# testing
-/coverage
-
-# next.js
+# Tests and build output
+/coverage/
 /.next/
 /.vinext/
 /out/
+/dist/
+*.tsbuildinfo
+next-env.d.ts
 
-# misc
-.DS_Store
-*.pem
-
-# debug
-npm-debug.log*
-*.log
-yarn-debug.log*
-yarn-error.log*
-.pnpm-debug.log*
-
-# local environment
+# Local configuration and credentials
 .env*
 !.env.example
+*.pem
+
+# Workbooks and local data
 *.xlsx
 *.xls
+*.xlsm
+*.xlsb
 !templates/tech-internship-tracker-template.xlsx
-~$*.xlsx
-*.tmp.xlsx
-*.rollback.xlsx
-*.tsbuildinfo
 backups/
 .backups/
 data/
 
-# deployment and generated files
-.vercel
-next-env.d.ts
-/dist/
+# Logs and operating-system files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+.DS_Store
+
+# Deployment and generated files
+.vercel/
 /.wrangler/
 /outputs/
 /work/
