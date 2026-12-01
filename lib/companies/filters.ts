@@ -83,6 +83,8 @@ export function filterCompanies(
       if (filters.deadline === 'none' && days !== null) return false;
       if (filters.deadline === 'overdue' && (days === null || days >= 0))
         return false;
+      if (filters.deadline === '7' && (days === null || days < 0 || days > 7))
+        return false;
       if (filters.deadline === '14' && (days === null || days < 0 || days > 14))
         return false;
       if (filters.deadline === '30' && (days === null || days < 0 || days > 30))

@@ -56,6 +56,7 @@ export interface WorkbookSnapshot {
   lastModifiedAt: string;
   total: number;
   sourceFileName: string;
+  lastBackupAt?: string | null;
   syncStatus: 'synced' | 'reading' | 'writing' | 'locked' | 'error';
   errorMessage?: string;
 }

@@ -1,6 +1,8 @@
 'use client';
-import { AlertTriangle, Clipboard, RefreshCw, X } from 'lucide-react';
+
 import { useEffect, useRef } from 'react';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
 import { useDocumentScrollLock } from '@/hooks/use-document-scroll-lock';
 
 export function ConflictDialog({
@@ -14,7 +16,8 @@ export function ConflictDialog({
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const primaryActionRef = useRef<HTMLButtonElement>(null);
-  useDocumentScrollLock();
+  useDocumentScrollLock(true);
+
   useEffect(() => {
     const dialog = dialogRef.current;
     const returnFocus =
@@ -33,7 +36,7 @@ export function ConflictDialog({
   return (
     <dialog
       ref={dialogRef}
-      className="dialog-card"
+      className="stitch-dialog"
       role="alertdialog"
       aria-modal="true"
       aria-labelledby="conflict-title"
@@ -43,35 +46,53 @@ export function ConflictDialog({
         onClose();
       }}
     >
-      <span className="dialog-icon">
-        <AlertTriangle aria-hidden="true" />
-      </span>
-      <h2 id="conflict-title">ไฟล์ Excel มีการเปลี่ยนแปลง</h2>
-      <p id="conflict-description">
-        ข้อมูลถูกแก้หลังจากที่หน้านี้โหลด ระบบจึงหยุดเพื่อไม่ให้เขียนทับข้อมูลล่าสุด
-      </p>
-      <div className="dialog-actions">
-        <button
-          ref={primaryActionRef}
-          className="primary-button"
-          onClick={onReload}
-        >
-          <RefreshCw size={17} aria-hidden="true" />
-          โหลดข้อมูลล่าสุด
-        </button>
-        <button
-          className="secondary-button"
-          onClick={() =>
-            void navigator.clipboard.writeText(JSON.stringify(draft, null, 2))
-          }
-        >
-          <Clipboard size={17} aria-hidden="true" />
-          คัดลอกข้อมูลที่กรอก
-        </button>
-        <button className="text-button" onClick={onClose}>
-          <X size={17} aria-hidden="true" />
-          ยกเลิก
-        </button>
+      <div className="w-full h-full flex items-center justify-center p-4 bg-text-primary/25 dark:bg-canvas/70">
+        <div className="w-full max-w-md p-6 rounded-[12px] bg-surface border border-border shadow-xl flex flex-col gap-4">
+          <div className="flex items-center gap-2 text-on-status-warning-bg">
+            <Icon name="warning" size={22} />
+            <h2
+              id="conflict-title"
+              className="font-title text-title-lg text-text-primary"
+            >
+              ไฟล์ Excel มีการเปลี่ยนแปลง
+            </h2>
+          </div>
+
+          <p
+            id="conflict-description"
+            className="font-body text-body-md text-text-secondary"
+          >
+            ข้อมูลถูกแก้หลังจากที่หน้านี้โหลด ระบบจึงหยุดเพื่อไม่ให้เขียนทับข้อมูลล่าสุด
+            คุณสามารถเปรียบเทียบและเลือกค่าที่ต้องการได้ในหน้าการตั้งค่า
+          </p>
+
+          <div className="flex flex-wrap justify-end gap-2 pt-2">
+            <Button
+              ref={primaryActionRef}
+              variant="primary"
+              size="sm"
+              icon="refresh"
+              onClick={onReload}
+            >
+              โหลดข้อมูลล่าสุด
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="content_copy"
+              onClick={() =>
+                void navigator.clipboard.writeText(
+                  JSON.stringify(draft, null, 2),
+                )
+              }
+            >
+              คัดลอกข้อมูลที่กรอก
+            </Button>
+            <Button variant="ghost" size="sm" onClick={onClose}>
+              ยกเลิก
+            </Button>
+          </div>
+        </div>
       </div>
     </dialog>
   );

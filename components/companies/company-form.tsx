@@ -1,35 +1,18 @@
 'use client';
+
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Briefcase,
-  Building2,
-  Calendar,
-  CalendarClock,
-  Clock,
-  ExternalLink,
-  FileText,
-  Globe,
-  Info,
-  Laptop,
-  Mail,
-  MapPin,
-  Pencil,
-  Save,
-  ShieldCheck,
-  Tag,
-  Trash2,
-  User,
-  UserCheck,
-  X,
-} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { StatusBadge } from '@/components/companies/status-badge';
+import { Button } from '@/components/ui/button';
+import { Icon } from '@/components/ui/icon';
+import {
+  FormField,
+  SelectInput,
+  TextareaInput,
+  TextInput,
+} from '@/components/ui/input';
 import { useDocumentScrollLock } from '@/hooks/use-document-scroll-lock';
-import { daysUntil } from '@/lib/companies/analytics';
 import { splitTags } from '@/lib/companies/normalize';
 import { companyInputSchema } from '@/lib/companies/schema';
 import {
@@ -40,7 +23,7 @@ import {
   type CompanyRecord,
 } from '@/types/company';
 
-type Props = {
+export interface CompanyFormProps {
   record: CompanyRecord | null;
   initialValues: CompanyInput;
   busy: boolean;
@@ -51,10 +34,9 @@ type Props = {
   onDelete: (confirmationName: string) => Promise<void>;
   onDraftChange: (value: CompanyInput) => void;
   onClose: () => void;
-  initialMode?: 'view' | 'edit';
-};
+}
 
-const asInput = (value: string | null) => value ?? '';
+type FormInput = z.input<typeof companyInputSchema>;
 
 export function CompanyForm({
   record,
@@ -67,20 +49,15 @@ export function CompanyForm({
   onDelete,
   onDraftChange,
   onClose,
-  initialMode,
-}: Props) {
+}: CompanyFormProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
-  const editorRef = useRef<HTMLDialogElement>(null);
-  useDocumentScrollLock();
-
-  const [mode, setMode] = useState<'view' | 'edit'>(() => {
-    if (initialMode) return initialMode;
-    return record ? 'view' : 'edit';
-  });
-  const [deleteMode, setDeleteMode] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [confirmationName, setConfirmationName] = useState('');
+  const [showMoreFields, setShowMoreFields] = useState(false);
 
-  type FormInput = z.input<typeof companyInputSchema>;
+  useDocumentScrollLock(true);
+
   const {
     register,
     handleSubmit,
@@ -96,7 +73,7 @@ export function CompanyForm({
   const attemptClose = () => {
     if (
       !busy &&
-      (!isDirty || mode === 'view' || window.confirm('ละทิ้งข้อมูลที่แก้ไขหรือไม่?'))
+      (!isDirty || window.confirm('ละทิ้งข้อมูลที่แก้ไขหรือไม่?'))
     ) {
       onClose();
     }
@@ -107,94 +84,47 @@ export function CompanyForm({
   }, [serverError]);
 
   useEffect(() => {
-    const subscription = watch((value) => onDraftChange(value as CompanyInput));
+    const subscription = watch((value) =>
+      onDraftChange(value as CompanyInput),
+    );
     return () => subscription.unsubscribe();
   }, [onDraftChange, watch]);
 
   useEffect(() => {
-    const dialog = editorRef.current;
+    const dialog = dialogRef.current;
     const returnFocus =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
     if (!dialog) return;
     if (!dialog.open) dialog.showModal();
-
-    if (mode === 'edit') {
-      dialog
-        .querySelector<HTMLElement>(
-          '.editor-scroll input, .editor-scroll select, .editor-scroll textarea',
-        )
-        ?.focus();
-    } else {
-      dialog
-        .querySelector<HTMLElement>(
-          'button.detail-primary-edit, .editor-header button',
-        )
-        ?.focus();
-    }
+    dialog
+      .querySelector<HTMLElement>(
+        'input:not([type="hidden"]), select, textarea',
+      )
+      ?.focus();
 
     return () => {
       if (dialog.open) dialog.close();
       if (returnFocus?.isConnected) returnFocus.focus();
     };
-  }, [mode]);
+  }, []);
 
-  const textField = (
-    name: keyof CompanyInput,
-    label: string,
-    options?: {
-      area?: boolean;
-      type?: string;
-      required?: boolean;
-      placeholder?: string;
-    },
-  ) => {
-    const fieldError = errors[name]?.message;
-    const Input = options?.area ? 'textarea' : 'input';
-    return (
-      <label className="form-field">
-        <span>
-          {label}
-          {options?.required && (
-            <>
-              <b aria-hidden="true"> *</b>
-              <span className="sr-only"> จำเป็น</span>
-            </>
-          )}
-        </span>
-        <Input
-          {...register(name)}
-          type={options?.type}
-          placeholder={options?.placeholder}
-          aria-invalid={Boolean(fieldError)}
-          aria-describedby={fieldError ? `${name}-error` : undefined}
-          className={
-            options?.area ? 'form-control form-textarea' : 'form-control'
-          }
-          defaultValue={asInput(initialValues[name] as string | null)}
-          required={options?.required}
-        />
-        {fieldError && (
-          <small id={`${name}-error`} className="field-error">
-            {String(fieldError)}
-          </small>
-        )}
-      </label>
-    );
-  };
+  const techRoles = watch('techRoles') ?? [];
+  const openPrograms = watch('openPrograms') ?? [];
+  const programTypes = watch('programTypes') ?? [];
+  const rawApplicationUrl = watch('applicationUrl');
+  const applicationUrl =
+    typeof rawApplicationUrl === 'string' ? rawApplicationUrl.trim() : '';
 
-  const techRoles = watch('techRoles');
-  const programTypes = watch('programTypes');
-  const openPrograms = watch('openPrograms');
-
-  // Days until deadline calculation
-  const deadlineDays = record ? daysUntil(record.applicationDeadline) : null;
+  const isEditing = Boolean(record);
+  const titleText = record ? record.companyName : 'เพิ่มบริษัทใหม่';
+  const submitDisabled = busy || locked || mutationsDisabled;
 
   return (
     <dialog
-      ref={editorRef}
-      className="company-editor"
+      ref={dialogRef}
+      className="stitch-dialog company-editor"
       aria-modal="true"
       aria-labelledby="company-form-title"
       onCancel={(event) => {
@@ -202,753 +132,481 @@ export function CompanyForm({
         attemptClose();
       }}
     >
-      {/* HEADER */}
-      <header className="editor-header">
-        <div className="editor-header-title-group">
-          <p className="eyebrow" lang="en">
-            {mode === 'view'
-              ? `EXCEL RECORD · ลำดับ ${record?.order ?? '—'}`
-              : record
-                ? `EXCEL RECORD · แก้ไขข้อมูล`
-                : 'EXCEL RECORD · บริษัทใหม่'}
-          </p>
-          <h2 id="company-form-title">
-            {mode === 'view'
-              ? record?.companyName
-              : record
-                ? `แก้ไข ${record.companyName}`
-                : 'เพิ่มบริษัทใหม่'}
-          </h2>
-          {mode === 'view' && record?.fullCompanyName && (
-            <p className="editor-subtitle">{record.fullCompanyName}</p>
-          )}
-        </div>
+      <div className="relative w-full h-full flex justify-end">
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label="ปิดหน้าต่าง"
+          onClick={attemptClose}
+          className="fixed inset-0 bg-text-primary/20 dark:bg-canvas/70 cursor-default border-0 p-0"
+        />
+        <div className="relative z-10 animate-drawer-enter w-full md:max-w-[540px] h-full bg-canvas md:bg-surface md:border-l border-border md:shadow-xl flex flex-col overflow-hidden">
+          {/* Header: Mobile Contextual Bar (< md) + Desktop Drawer Header (>= md) */}
+          <header className="px-4 py-3 md:p-6 border-b border-border bg-surface flex items-center justify-between gap-2 md:gap-4 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                aria-label="ย้อนกลับ"
+                onClick={attemptClose}
+                className="inline-flex md:hidden items-center justify-center w-11 h-11 rounded-[8px] text-text-primary hover:bg-surface-subtle cursor-pointer shrink-0"
+              >
+                <Icon name="arrow_back" size={22} />
+              </button>
+              <div className="flex flex-col min-w-0">
+                <h1
+                  id="company-form-title"
+                  className="font-title text-title-lg text-text-primary truncate"
+                >
+                  {titleText}
+                </h1>
+                <span className="hidden md:block font-label text-label-md text-text-secondary">
+                  {isEditing
+                    ? 'แก้ไขข้อมูลและบันทึกส่วนตัว'
+                    : 'กรอกรายละเอียดประกาศและบันทึกการสมัคร'}
+                </span>
+              </div>
+            </div>
 
-        <div className="editor-header-actions">
-          {mode === 'view' && record && (
-            <>
-              {record.applicationUrl && (
+            <div className="flex items-center gap-1 shrink-0">
+              {record?.applicationUrl && (
                 <a
-                  className="secondary-button header-action-btn"
                   href={record.applicationUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="เปิดหน้าสมัครงาน"
+                  title="เปิดหน้าสมัครงาน"
+                  className="hidden md:inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-border text-text-secondary hover:bg-surface-subtle"
                 >
-                  <ExternalLink size={15} />
-                  <span className="btn-label">เปิดหน้าสมัคร</span>
+                  <Icon name="open_in_new" size={20} />
                 </a>
+              )}
+              {isEditing && (
+                <button
+                  type="button"
+                  aria-label="ลบรายการบริษัท"
+                  onClick={() => {
+                    setShowDeleteConfirm((prev) => !prev);
+                    setConfirmationName('');
+                  }}
+                  className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] md:border md:border-border text-danger hover:bg-status-error-bg cursor-pointer transition-colors duration-state-change"
+                >
+                  <Icon name="delete" size={20} />
+                </button>
               )}
               <button
                 type="button"
-                className="primary-button header-action-btn detail-primary-edit"
-                onClick={() => setMode('edit')}
-                aria-label="แก้ไขข้อมูล"
+                aria-label="ปิดหน้าต่าง"
+                onClick={attemptClose}
+                className="hidden md:inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-border text-text-secondary hover:bg-surface-subtle cursor-pointer transition-colors duration-state-change"
               >
-                <Pencil size={15} />
-                <span>แก้ไขข้อมูล</span>
+                <Icon name="close" size={20} />
               </button>
-            </>
-          )}
-
-          {mode === 'edit' && record && (
-            <button
-              type="button"
-              className="secondary-button header-action-btn"
-              onClick={() => {
-                if (
-                  !isDirty ||
-                  window.confirm('ละทิ้งข้อมูลที่แก้ไขและกลับหน้าดูข้อมูลหรือไม่?')
-                ) {
-                  setMode('view');
-                }
-              }}
-              aria-label="กลับหน้าดูข้อมูล"
-            >
-              <ArrowLeft size={15} />
-              <span>ดูข้อมูล</span>
-            </button>
-          )}
-
-          <button
-            className="icon-button close-dialog-btn"
-            onClick={attemptClose}
-            aria-label="ปิด"
-          >
-            <X size={19} />
-          </button>
-        </div>
-      </header>
-
-      {/* ======================= READ-ONLY VIEW MODE ======================= */}
-      {mode === 'view' && record && (
-        <div className="detail-view-container">
-          <div className="detail-scroll">
-            {/* Quick Status Bar */}
-            <div className="detail-status-bar">
-              <StatusBadge status={record.announcementStatus} />
-
-              <span
-                className={`detail-badge user-status-badge ${
-                  record.userStatus
-                    ? `status-user-${record.userStatus}`
-                    : 'status-user-empty'
-                }`}
-              >
-                <UserCheck size={14} />
-                <span>สถานะ: {record.userStatus || 'ยังไม่ระบุ'}</span>
-              </span>
-
-              <span className="detail-badge evidence-badge">
-                <ShieldCheck size={14} />
-                <span>หลักฐานระดับ {record.evidenceLevel}</span>
-              </span>
-
-              {record.workMode && (
-                <span className="detail-badge workmode-badge">
-                  <Laptop size={14} />
-                  <span>{record.workMode}</span>
-                </span>
-              )}
-
-              {record.thailandLocation && (
-                <span className="detail-badge location-badge">
-                  <MapPin size={14} />
-                  <span>{record.thailandLocation}</span>
-                </span>
-              )}
             </div>
+          </header>
 
-            {/* SECTION 1: Opportunities & Deadlines */}
-            <section className="detail-card">
-              <div className="detail-card-header">
-                <div className="card-icon-wrap icon-primary">
-                  <CalendarClock size={18} />
+          {/* Form Body */}
+          <form
+            id="company-drawer-form"
+            onSubmit={handleSubmit(onSubmit)}
+            className="flex-1 flex flex-col min-h-0"
+          >
+            <div className="flex-1 overflow-y-auto px-4 py-6 md:p-6 flex flex-col gap-8">
+              {serverError && (
+                <div
+                  ref={errorRef}
+                  tabIndex={-1}
+                  role="alert"
+                  className="p-3 rounded-[8px] bg-status-error-bg border border-danger/30 text-on-status-error-bg font-label text-label-md"
+                >
+                  {serverError}
                 </div>
-                <div>
-                  <p className="card-eyebrow">OPPORTUNITY & TIMELINE</p>
-                  <h3>โอกาสฝึกงานและกำหนดการ</h3>
-                </div>
-              </div>
+              )}
 
-              <div className="detail-grid">
-                <div className="detail-item highlight-deadline">
-                  <span className="item-label">
-                    <Calendar size={14} /> วันปิดรับสมัคร (Deadline)
-                  </span>
-                  <div className="deadline-val-wrap">
-                    <span className="item-value-strong">
-                      {record.applicationDeadline || 'ไม่ระบุวันปิดรับชัดเจน'}
-                    </span>
-                    {deadlineDays !== null && (
-                      <span
-                        className={`deadline-countdown-chip ${
-                          deadlineDays < 0
-                            ? 'chip-overdue'
-                            : deadlineDays <= 14
-                              ? 'chip-urgent'
-                              : 'chip-normal'
-                        }`}
-                      >
-                        {deadlineDays < 0
-                          ? `เลยกำหนด ${Math.abs(deadlineDays)} วัน`
-                          : deadlineDays === 0
-                            ? 'ปิดรับวันนี้!'
-                            : `เหลืออีก ${deadlineDays} วัน`}
-                      </span>
-                    )}
-                  </div>
-                </div>
+              {/* Section 1: ข้อมูลประกาศ */}
+              <section className="flex flex-col gap-3 md:gap-4">
+                <h2 className="font-title text-title-lg text-text-primary md:pb-1 md:border-b md:border-border">
+                  ข้อมูลประกาศ
+                </h2>
 
-                <div className="detail-item">
-                  <span className="item-label">
-                    <Clock size={14} /> ช่วงเปิดรับสมัคร
-                  </span>
-                  <span className="item-value">
-                    {record.applicationWindow || '—'}
-                  </span>
-                </div>
-
-                <div className="detail-item">
-                  <span className="item-label">
-                    <Briefcase size={14} /> ช่วงเวลาฝึกงาน / สหกิจ
-                  </span>
-                  <span className="item-value">
-                    {record.internshipPeriod || '—'}
-                  </span>
-                </div>
-
-                <div className="detail-item">
-                  <span className="item-label">
-                    <Tag size={14} /> ประเภทโปรแกรม
-                  </span>
-                  <div className="tag-pills-wrap">
-                    {record.programTypes.length > 0 ? (
-                      record.programTypes.map((type) => (
-                        <span key={type} className="detail-pill program-pill">
-                          {type}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="empty-dash">—</span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="detail-item full-width">
-                  <span className="item-label">
-                    <Building2 size={14} /> โครงการที่เปิดรับ
-                  </span>
-                  <div className="tag-pills-wrap">
-                    {record.openPrograms.length > 0 ? (
-                      record.openPrograms.map((prog) => (
-                        <span key={prog} className="detail-pill openprog-pill">
-                          {prog}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="empty-dash">ไม่ระบุโครงการเฉพาะ</span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="detail-item full-width">
-                  <span className="item-label">
-                    <Laptop size={14} /> สายงาน Tech ที่เกี่ยวข้อง
-                  </span>
-                  <div className="tag-pills-wrap">
-                    {record.techRoles.length > 0 ? (
-                      record.techRoles.map((role) => (
-                        <span key={role} className="detail-pill tech-pill">
-                          {role}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="empty-dash">ไม่ระบุสายงาน</span>
-                    )}
-                  </div>
-                </div>
-
-                {record.qualificationsNotes && (
-                  <div className="detail-item full-width">
-                    <span className="item-label">
-                      <Info size={14} /> คุณสมบัติและข้อกำหนด
-                    </span>
-                    <div className="detail-notes-box">
-                      {record.qualificationsNotes}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* SECTION 2: Company & Organization Details */}
-            <section className="detail-card">
-              <div className="detail-card-header">
-                <div className="card-icon-wrap icon-info">
-                  <Building2 size={18} />
-                </div>
-                <div>
-                  <p className="card-eyebrow">COMPANY PROFILE</p>
-                  <h3>ข้อมูลองค์กรและการติดต่อ</h3>
-                </div>
-              </div>
-
-              <div className="detail-grid">
-                <div className="detail-item">
-                  <span className="item-label">ธุรกิจ / อุตสาหกรรม</span>
-                  <span className="item-value">{record.business || '—'}</span>
-                </div>
-
-                <div className="detail-item">
-                  <span className="item-label">
-                    <MapPin size={14} /> สถานที่ตั้ง / ทำงานในไทย
-                  </span>
-                  <span className="item-value">
-                    {record.thailandLocation || '—'}
-                  </span>
-                </div>
-
-                <div className="detail-item full-width">
-                  <span className="item-label">
-                    <Mail size={14} /> ข้อมูลติดต่อ HR / บริษัท
-                  </span>
-                  <div className="contact-display-box">
-                    {record.contact || 'ไม่มีข้อมูลติดต่อระบุไว้'}
-                  </div>
-                </div>
-
-                {record.applicationUrl && (
-                  <div className="detail-item full-width">
-                    <span className="item-label">
-                      <ExternalLink size={14} /> ลิงก์รับสมัครงานหลัก
-                    </span>
-                    <a
-                      href={record.applicationUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="link-button"
-                    >
-                      <span>{record.applicationUrl}</span>
-                      <ArrowUpRight size={15} />
-                    </a>
-                  </div>
-                )}
-
-                {(record.primarySourceUrl || record.secondarySourceUrl) && (
-                  <div className="detail-item full-width">
-                    <span className="item-label">
-                      <Globe size={14} /> แหล่งข้อมูลอ้างอิง
-                    </span>
-                    <div className="sources-list">
-                      {record.primarySourceUrl && (
-                        <a
-                          href={record.primarySourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="source-chip"
-                        >
-                          <span className="source-tag">หลัก</span>
-                          <span className="source-url">
-                            {record.primarySourceUrl}
-                          </span>
-                          <ArrowUpRight size={13} />
-                        </a>
-                      )}
-                      {record.secondarySourceUrl && (
-                        <a
-                          href={record.secondarySourceUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="source-chip"
-                        >
-                          <span className="source-tag">เสริม</span>
-                          <span className="source-url">
-                            {record.secondarySourceUrl}
-                          </span>
-                          <ArrowUpRight size={13} />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                <div className="detail-item">
-                  <span className="item-label">ตรวจสอบข้อมูลล่าสุด</span>
-                  <span className="item-value muted-val">
-                    {record.verifiedAt || '—'}
-                  </span>
-                </div>
-              </div>
-            </section>
-
-            {/* SECTION 3: Personal Application Tracker */}
-            <section className="detail-card tracking-card">
-              <div className="detail-card-header">
-                <div className="card-icon-wrap icon-warning">
-                  <User size={18} />
-                </div>
-                <div>
-                  <p className="card-eyebrow">PERSONAL TRACKING</p>
-                  <h3>การติดตามการสมัครส่วนตัว</h3>
-                </div>
-              </div>
-
-              <div className="detail-grid">
-                <div className="detail-item">
-                  <span className="item-label">สถานะการสมัครของคุณ</span>
-                  <span className="item-value-highlight">
-                    {record.userStatus || 'ยังไม่ได้ระบุสถานะ'}
-                  </span>
-                </div>
-
-                <div className="detail-item">
-                  <span className="item-label">
-                    <Calendar size={14} /> วันที่ติดต่อ / ยื่นสมัคร
-                  </span>
-                  <span className="item-value">
-                    {record.contactedAt || '—'}
-                  </span>
-                </div>
-
-                <div className="detail-item">
-                  <span className="item-label">
-                    <CalendarClock size={14} /> กำหนดติดตามครั้งถัดไป
-                  </span>
-                  <span className="item-value">
-                    {record.followUpAt || '—'}
-                  </span>
-                </div>
-
-                <div className="detail-item full-width">
-                  <span className="item-label">
-                    <FileText size={14} /> บันทึกส่วนตัว (Personal Notes)
-                  </span>
-                  <div className="personal-notes-display">
-                    {record.personalNotes || (
-                      <span className="empty-notes-hint">
-                        ยังไม่มีบันทึกส่วนตัว — กดปุ่ม &quot;แก้ไขข้อมูล&quot;
-                        ด้านบนหรือล่างเพื่อเพิ่มบันทึกช่วยจำ
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            {/* Delete Zone */}
-            <div className="detail-delete-area">
-              {deleteMode ? (
-                <div className="delete-zone">
-                  <label className="form-field">
-                    <span>
-                      พิมพ์ <strong>{record.companyName}</strong> เพื่อยืนยันการลบ
-                    </span>
-                    <input
-                      className="form-control"
-                      value={confirmationName}
-                      onChange={(event) =>
-                        setConfirmationName(event.target.value)
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField
+                    label="ชื่อบริษัท"
+                    required
+                    error={errors.companyName?.message}
+                    errorId="companyName-error"
+                    className="col-span-2"
+                  >
+                    <TextInput
+                      {...register('companyName')}
+                      required
+                      placeholder="เช่น LINE MAN Wongnai"
+                      hasError={Boolean(errors.companyName)}
+                      aria-invalid={Boolean(errors.companyName)}
+                      aria-describedby={
+                        errors.companyName ? 'companyName-error' : undefined
                       }
-                      autoComplete="off"
                     />
-                  </label>
-                  <div className="inline-actions">
-                    <button
-                      type="button"
-                      className="danger-button"
+                  </FormField>
+
+                  <FormField
+                    label="ตำแหน่ง / โครงการที่เปิดรับ"
+                    hint="(คั่นด้วย ;)"
+                    className="col-span-2"
+                  >
+                    <TextInput
+                      value={openPrograms.join('; ')}
+                      onChange={(event) =>
+                        setValue('openPrograms', splitTags(event.target.value), {
+                          shouldDirty: true,
+                        })
+                      }
+                      placeholder="เช่น Frontend Engineer Intern"
+                    />
+                  </FormField>
+
+                  <FormField label="สายงาน" hint="(คั่นด้วย ;)">
+                    <TextInput
+                      value={techRoles.join('; ')}
+                      onChange={(event) =>
+                        setValue('techRoles', splitTags(event.target.value), {
+                          shouldDirty: true,
+                        })
+                      }
+                      placeholder="เช่น Frontend; Backend"
+                    />
+                  </FormField>
+
+                  <FormField label="สถานะประกาศ" required>
+                    <SelectInput
+                      required
+                      {...register('announcementStatus')}
+                      className="w-full"
+                    >
+                      {announcementStatuses.map((status) => (
+                        <option key={status} value={status}>
+                          {status}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </FormField>
+
+                  <FormField
+                    label="กำหนดส่งใบสมัคร"
+                    error={errors.applicationDeadline?.message}
+                    errorId="applicationDeadline-error"
+                    className="col-span-2"
+                  >
+                    <TextInput
+                      type="date"
+                      {...register('applicationDeadline')}
+                      hasError={Boolean(errors.applicationDeadline)}
+                      className="tabular-nums"
+                    />
+                  </FormField>
+                </div>
+              </section>
+
+              {/* Section 2: บันทึกส่วนตัว */}
+              <section className="flex flex-col gap-3 md:gap-4 pt-4 md:pt-0 border-t border-border md:border-t-0">
+                <h2 className="font-title text-title-lg text-text-primary md:pb-1 md:border-b md:border-border">
+                  บันทึกส่วนตัว
+                </h2>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <FormField label="สถานะการสมัคร" className="col-span-2">
+                    <SelectInput
+                      value={watch('userStatus') ?? ''}
+                      onChange={(event) =>
+                        setValue(
+                          'userStatus',
+                          (event.target.value ||
+                            null) as CompanyInput['userStatus'],
+                          { shouldDirty: true },
+                        )
+                      }
+                      className="w-full"
+                    >
+                      <option value="">ยังไม่สมัคร</option>
+                      {userStatusValues.map((status) => (
+                        <option key={status} value={status}>
+                          {status}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </FormField>
+
+                  <FormField label="วันที่ติดต่อ">
+                    <TextInput
+                      type="date"
+                      {...register('contactedAt')}
+                      className="tabular-nums"
+                    />
+                  </FormField>
+
+                  <FormField label="วันที่ติดตาม">
+                    <TextInput
+                      type="date"
+                      {...register('followUpAt')}
+                      className="tabular-nums"
+                    />
+                  </FormField>
+
+                  <FormField label="หมายเหตุ" className="col-span-2">
+                    <TextareaInput
+                      rows={3}
+                      {...register('personalNotes')}
+                      placeholder="บันทึกขั้นตอนการสมัคร นัดสัมภาษณ์ หรือโน้ตช่วยจำ..."
+                    />
+                  </FormField>
+                </div>
+              </section>
+
+              {/* Expandable Excel Metadata Section (preserves all Excel columns) */}
+              <section className="flex flex-col gap-3 pt-2 border-t border-border">
+                <button
+                  type="button"
+                  onClick={() => setShowMoreFields((prev) => !prev)}
+                  aria-expanded={showMoreFields}
+                  className="flex items-center justify-between min-h-11 px-3 -mx-3 rounded-[8px] hover:bg-surface-subtle text-text-secondary font-label text-label-md cursor-pointer transition-colors duration-state-change"
+                >
+                  <span>รายละเอียดเพิ่มเติมใน Excel (ที่ตั้ง ลิงก์ แหล่งข้อมูล)</span>
+                  <Icon
+                    name={showMoreFields ? 'expand_less' : 'expand_more'}
+                    size={20}
+                  />
+                </button>
+
+                <div
+                  className={
+                    showMoreFields
+                      ? 'grid grid-cols-2 gap-3 pt-1'
+                      : 'hidden'
+                  }
+                >
+                  <FormField
+                    label="ชื่อเต็ม / ชื่อจดทะเบียน"
+                    className="col-span-2"
+                  >
+                    <TextInput {...register('fullCompanyName')} />
+                  </FormField>
+
+                  <FormField label="ธุรกิจ">
+                    <TextInput {...register('business')} />
+                  </FormField>
+
+                  <FormField label="ที่ตั้ง / สถานที่ฝึกในไทย">
+                    <TextInput {...register('thailandLocation')} />
+                  </FormField>
+
+                  <FormField label="รูปแบบทำงาน">
+                    <TextInput
+                      {...register('workMode')}
+                      placeholder="Hybrid / Remote / On-site"
+                    />
+                  </FormField>
+
+                  <FormField label="ระดับหลักฐาน" required>
+                    <SelectInput
+                      required
+                      {...register('evidenceLevel')}
+                      className="w-full"
+                    >
+                      {evidenceLevels.map((level) => (
+                        <option key={level} value={level}>
+                          ระดับ {level}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </FormField>
+
+                  <FormField
+                    label="ช่วงเปิดรับสมัคร"
+                    className="col-span-2"
+                  >
+                    <TextInput {...register('applicationWindow')} />
+                  </FormField>
+
+                  <FormField
+                    label="ช่วงฝึกงาน / สหกิจ"
+                    className="col-span-2"
+                  >
+                    <TextInput {...register('internshipPeriod')} />
+                  </FormField>
+
+                  <FormField
+                    label="ประเภทโปรแกรม"
+                    hint="(คั่นด้วย ;)"
+                    className="col-span-2"
+                  >
+                    <TextInput
+                      value={programTypes.join('; ')}
+                      onChange={(event) =>
+                        setValue(
+                          'programTypes',
+                          splitTags(event.target.value),
+                          { shouldDirty: true },
+                        )
+                      }
+                      placeholder="เช่น Internship; Co-op"
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="ลิงก์สมัครงานหลัก"
+                    error={errors.applicationUrl?.message}
+                    className="col-span-2"
+                  >
+                    <div className="flex items-center gap-2">
+                      <TextInput
+                        type="url"
+                        {...register('applicationUrl')}
+                        placeholder="https://..."
+                        hasError={Boolean(errors.applicationUrl)}
+                      />
+                      {applicationUrl && (
+                        <a
+                          href={applicationUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label="เปิดลิงก์สมัคร"
+                          className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-border bg-surface text-accent hover:bg-surface-subtle shrink-0"
+                        >
+                          <Icon name="open_in_new" size={18} />
+                        </a>
+                      )}
+                    </div>
+                  </FormField>
+
+                  <FormField
+                    label="ข้อมูลติดต่อ HR / บริษัท"
+                    className="col-span-2"
+                  >
+                    <TextareaInput rows={2} {...register('contact')} />
+                  </FormField>
+
+                  <FormField
+                    label="คุณสมบัติ / หมายเหตุประกาศ"
+                    className="col-span-2"
+                  >
+                    <TextareaInput
+                      rows={2}
+                      {...register('qualificationsNotes')}
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="แหล่งอ้างอิงหลัก"
+                    error={errors.primarySourceUrl?.message}
+                    className="col-span-2"
+                  >
+                    <TextInput
+                      type="url"
+                      {...register('primarySourceUrl')}
+                      placeholder="https://..."
+                      hasError={Boolean(errors.primarySourceUrl)}
+                    />
+                  </FormField>
+
+                  <FormField
+                    label="แหล่งอ้างอิงเสริม"
+                    error={errors.secondarySourceUrl?.message}
+                    className="col-span-2"
+                  >
+                    <TextInput
+                      type="url"
+                      {...register('secondarySourceUrl')}
+                      placeholder="https://..."
+                      hasError={Boolean(errors.secondarySourceUrl)}
+                    />
+                  </FormField>
+
+                  <FormField label="ตรวจสอบข้อมูลล่าสุด" className="col-span-2">
+                    <TextInput
+                      type="date"
+                      {...register('verifiedAt')}
+                      className="tabular-nums"
+                    />
+                  </FormField>
+                </div>
+              </section>
+
+              {/* Delete Confirmation Box (matches desktop_drawer Stitch card) */}
+              {isEditing && record && showDeleteConfirm && (
+                <div className="p-4 rounded-[12px] bg-status-error-bg border border-danger/30 flex flex-col gap-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="font-label text-label-md text-on-status-error-bg">
+                        ต้องการลบ “{record.companyName}”?
+                      </span>
+                      <span className="font-label text-label-sm text-on-status-error-bg/80">
+                        การลบจะนำข้อมูลออกจากแอปและไฟล์ Excel
+                      </span>
+                    </div>
+                    <Button
+                      variant="danger"
+                      size="sm"
                       disabled={
                         busy ||
                         mutationsDisabled ||
                         confirmationName !== record.companyName
                       }
                       onClick={() => void onDelete(confirmationName)}
+                      className="shrink-0"
                     >
-                      ลบถาวร
-                    </button>
-                    <button
-                      type="button"
-                      className="text-button"
-                      onClick={() => setDeleteMode(false)}
-                    >
-                      ยกเลิก
-                    </button>
+                      ยืนยันการลบ
+                    </Button>
                   </div>
+                  <label className="flex flex-col gap-1">
+                    <span className="font-label text-label-sm text-on-status-error-bg">
+                      พิมพ์ {record.companyName} เพื่อยืนยันการลบ
+                    </span>
+                    <input
+                      type="text"
+                      value={confirmationName}
+                      onChange={(event) =>
+                        setConfirmationName(event.target.value)
+                      }
+                      autoComplete="off"
+                      placeholder={record.companyName}
+                      className="w-full min-h-11 px-3 rounded-[8px] border border-danger/40 bg-surface text-body-md text-text-primary focus:outline-none focus:border-danger"
+                    />
+                  </label>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  className="danger-ghost"
-                  onClick={() => setDeleteMode(true)}
-                >
-                  <Trash2 size={16} />
-                  ลบรายการนี้
-                </button>
               )}
             </div>
-          </div>
 
-          {/* Footer in View Mode */}
-          <footer className="editor-footer">
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={attemptClose}
-            >
-              ปิด
-            </button>
-            <button
-              type="button"
-              className="primary-button detail-primary-edit"
-              onClick={() => setMode('edit')}
-            >
-              <Pencil size={16} />
-              แก้ไขข้อมูล
-            </button>
-          </footer>
-        </div>
-      )}
-
-      {/* ======================= EDIT / CREATE FORM MODE ======================= */}
-      {mode === 'edit' && (
-        <form
-          onSubmit={(event) => {
-            if (record && !isDirty) {
-              event.preventDefault();
-              setMode('view');
-              return;
-            }
-            void handleSubmit(onSubmit)(event);
-          }}
-          className="editor-form"
-        >
-          <div className="editor-scroll">
-            {serverError && (
-              <div
-                ref={errorRef}
-                tabIndex={-1}
-                className="form-error-summary"
-                role="alert"
+            {/* Sticky Footer */}
+            <footer className="p-4 md:p-6 border-t border-border bg-surface flex items-center md:justify-end gap-2 shrink-0">
+              <Button
+                variant="secondary"
+                size="md"
+                onClick={attemptClose}
+                className="flex-1 md:flex-none"
               >
-                {serverError}
-              </div>
-            )}
-
-            <fieldset>
-              <legend>ข้อมูลบริษัท</legend>
-              <div className="form-grid">
-                <div className="span-2">
-                  {textField('companyName', 'ชื่อที่รู้จัก', {
-                    required: true,
-                  })}
-                </div>
-                <div className="span-2">
-                  {textField('fullCompanyName', 'ชื่อเต็ม / ชื่อจดทะเบียน')}
-                </div>
-                {textField('business', 'ธุรกิจ')}
-                {textField('thailandLocation', 'ที่ตั้ง/สถานที่ฝึกในไทย')}
-                <label className="form-field span-2">
-                  <span>
-                    สาย Tech ที่เกี่ยวข้อง <small>คั่นด้วย ;</small>
-                  </span>
-                  <input
-                    className="form-control"
-                    value={techRoles.join('; ')}
-                    onChange={(event) =>
-                      setValue('techRoles', splitTags(event.target.value), {
-                        shouldDirty: true,
-                      })
-                    }
-                  />
-                </label>
-                {textField('workMode', 'รูปแบบทำงาน')}
-              </div>
-            </fieldset>
-
-            <fieldset>
-              <legend>โอกาสฝึกงาน</legend>
-              <div className="form-grid">
-                <label className="form-field">
-                  <span>
-                    สถานะประกาศ <b aria-hidden="true">*</b>
-                    <span className="sr-only"> จำเป็น</span>
-                  </span>
-                  <select
-                    className="form-control"
-                    required
-                    {...register('announcementStatus')}
-                  >
-                    {announcementStatuses.map((status) => (
-                      <option key={status}>{status}</option>
-                    ))}
-                  </select>
-                </label>
-                {textField('applicationDeadline', 'วันปิดรับ', {
-                  type: 'date',
-                })}
-                <div className="span-2">
-                  {textField('applicationWindow', 'ช่วงเปิดรับ / Deadline')}
-                </div>
-                <div className="span-2">
-                  {textField('internshipPeriod', 'ช่วงฝึกงาน / สหกิจ')}
-                </div>
-                <label className="form-field span-2">
-                  <span>
-                    โครงการที่เปิดรับ <small>คั่นด้วย ;</small>
-                  </span>
-                  <input
-                    className="form-control"
-                    value={openPrograms.join('; ')}
-                    onChange={(event) =>
-                      setValue('openPrograms', splitTags(event.target.value), {
-                        shouldDirty: true,
-                      })
-                    }
-                    placeholder="เช่น Tech Internship 2027; Young Talent Program"
-                  />
-                </label>
-                <label className="form-field span-2">
-                  <span>
-                    ประเภทโปรแกรม <small>คั่นด้วย ;</small>
-                  </span>
-                  <input
-                    className="form-control"
-                    value={programTypes.join('; ')}
-                    onChange={(event) =>
-                      setValue('programTypes', splitTags(event.target.value), {
-                        shouldDirty: true,
-                      })
-                    }
-                  />
-                </label>
-                <div className="span-2">
-                  {textField('qualificationsNotes', 'คุณสมบัติ / หมายเหตุ', {
-                    area: true,
-                  })}
-                </div>
-              </div>
-            </fieldset>
-
-            <fieldset>
-              <legend>ติดต่อและแหล่งข้อมูล</legend>
-              <div className="form-grid">
-                <div className="span-2">
-                  {textField('contact', 'ข้อมูลติดต่อ HR / บริษัท', {
-                    area: true,
-                  })}
-                </div>
-                <div className="span-2">
-                  {textField('applicationUrl', 'ลิงก์สมัคร / Careers', {
-                    type: 'url',
-                    placeholder: 'https://',
-                  })}
-                </div>
-                <div className="span-2">
-                  {textField('primarySourceUrl', 'แหล่งอ้างอิงหลัก', {
-                    type: 'url',
-                    placeholder: 'https://',
-                  })}
-                </div>
-                <div className="span-2">
-                  {textField('secondarySourceUrl', 'แหล่งอ้างอิงเสริม', {
-                    type: 'url',
-                    placeholder: 'https://',
-                  })}
-                </div>
-                {textField('verifiedAt', 'ตรวจสอบล่าสุด', { type: 'date' })}
-                <label className="form-field">
-                  <span>
-                    ระดับหลักฐาน <b aria-hidden="true">*</b>
-                    <span className="sr-only"> จำเป็น</span>
-                  </span>
-                  <select
-                    className="form-control"
-                    required
-                    {...register('evidenceLevel')}
-                  >
-                    {evidenceLevels.map((level) => (
-                      <option key={level}>{level}</option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            </fieldset>
-
-            <fieldset>
-              <legend>การติดตามส่วนตัว</legend>
-              <div className="form-grid">
-                <label className="form-field">
-                  <span>สถานะของคุณ</span>
-                  <select
-                    className="form-control"
-                    {...register('userStatus', {
-                      setValueAs: (value) => value || null,
-                    })}
-                  >
-                    <option value="">ยังไม่ระบุ</option>
-                    {userStatusValues.map((status) => (
-                      <option key={status}>{status}</option>
-                    ))}
-                  </select>
-                </label>
-                {textField('contactedAt', 'วันที่ติดต่อ', { type: 'date' })}
-                {textField('followUpAt', 'ติดตามครั้งถัดไป', { type: 'date' })}
-                <div className="span-2">
-                  {textField('personalNotes', 'หมายเหตุส่วนตัว', {
-                    area: true,
-                  })}
-                </div>
-              </div>
-            </fieldset>
-
-            {record && (
-              <div className="delete-zone">
-                {deleteMode ? (
-                  <>
-                    <label className="form-field">
-                      <span>
-                        พิมพ์ <strong>{record.companyName}</strong>{' '}
-                        เพื่อยืนยันการลบ
-                      </span>
-                      <input
-                        className="form-control"
-                        value={confirmationName}
-                        onChange={(event) =>
-                          setConfirmationName(event.target.value)
-                        }
-                        autoComplete="off"
-                      />
-                    </label>
-                    <div className="inline-actions">
-                      <button
-                        type="button"
-                        className="danger-button"
-                        disabled={
-                          busy ||
-                          mutationsDisabled ||
-                          confirmationName !== record.companyName
-                        }
-                        onClick={() => void onDelete(confirmationName)}
-                      >
-                        ลบถาวร
-                      </button>
-                      <button
-                        type="button"
-                        className="text-button"
-                        onClick={() => setDeleteMode(false)}
-                      >
-                        ยกเลิก
-                      </button>
-                    </div>
-                  </>
-                ) : (
-                  <button
-                    type="button"
-                    className="danger-ghost"
-                    onClick={() => setDeleteMode(true)}
-                  >
-                    <Trash2 size={16} />
-                    ลบรายการนี้
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          <footer className="editor-footer">
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => {
-                if (record) {
-                  if (
-                    !isDirty ||
-                    window.confirm('ละทิ้งข้อมูลที่แก้ไขและกลับหน้าดูข้อมูลหรือไม่?')
-                  ) {
-                    setMode('view');
-                  }
-                } else {
-                  attemptClose();
-                }
-              }}
-            >
-              ยกเลิก
-            </button>
-            <button
-              type="submit"
-              className="primary-button"
-              disabled={busy || mutationsDisabled}
-            >
-              <Save size={17} />
-              {busy
-                ? 'กำลังบันทึก…'
-                : locked
-                  ? 'ลองบันทึกอีกครั้ง'
-                  : 'บันทึกลง Excel'}
-            </button>
-          </footer>
-        </form>
-      )}
+                ยกเลิก
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                disabled={submitDisabled}
+                className="flex-1 md:flex-none"
+              >
+                <span className="hidden md:inline">
+                  {busy
+                    ? 'กำลังบันทึก...'
+                    : isEditing
+                      ? 'บันทึกการเปลี่ยนแปลง'
+                      : 'เพิ่มบริษัท'}
+                </span>
+                <span className="md:hidden">
+                  {busy ? 'กำลังบันทึก...' : 'บันทึก'}
+                </span>
+              </Button>
+            </footer>
+          </form>
+        </div>
+      </div>
     </dialog>
   );
 }

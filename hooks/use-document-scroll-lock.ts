@@ -73,6 +73,9 @@ function acquireDocumentScrollLock() {
   };
 }
 
-export function useDocumentScrollLock() {
-  useEffect(() => acquireDocumentScrollLock(), []);
+export function useDocumentScrollLock(active = true) {
+  useEffect(() => {
+    if (!active) return;
+    return acquireDocumentScrollLock();
+  }, [active]);
 }

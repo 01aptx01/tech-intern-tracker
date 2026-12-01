@@ -6,7 +6,7 @@ import { normalizeCompanyName } from "@/lib/companies/normalize";
 import { companyRecordSchema } from "@/lib/companies/schema";
 import { eventBus } from "@/lib/events/workbook-event-bus";
 import type { CompanyInput, CompanyRecord, WorkbookSnapshot } from "@/types/company";
-import { createBackup } from "./backup";
+import { createBackup, getLatestBackupTimestamp } from "./backup";
 import { type ExcelConfig, getExcelConfig } from "./config";
 import { isWorkbookLocked } from "./lock";
 import { loadWorkbookState, toSnapshot, type WorkbookState } from "./reader";
@@ -57,7 +57,8 @@ export class ExcelRepository {
       try { await this.refreshFromDisk(); }
       catch { /* Return the last valid snapshot with an error state. */ }
     }
-    return this.snapshot!;
+    const lastBackupAt = await getLatestBackupTimestamp(this.config.filePath, this.config.backupDir);
+    return { ...this.snapshot!, lastBackupAt };
   }
 
   async refreshFromDisk() {

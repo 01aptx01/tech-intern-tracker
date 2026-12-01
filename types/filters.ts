@@ -1,6 +1,6 @@
 import type { AnnouncementStatus, EvidenceLevel, UserStatus } from "./company";
 
-export type DeadlineFilter = "all" | "14" | "30" | "overdue" | "none";
+export type DeadlineFilter = "all" | "7" | "14" | "30" | "overdue" | "none";
 export type SortKey = "default" | "companyName" | "applicationDeadline" | "followUpAt" | "announcementStatus";
 export type SortDirection = "asc" | "desc";
 export interface CompanyFilters {

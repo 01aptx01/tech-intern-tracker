@@ -1,12 +1,50 @@
 'use client';
-import { Check, Filter, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import { useEffect, useRef, useState } from 'react';
+import { DropdownMenu } from '@/components/ui/dropdown-menu';
+import { Icon } from '@/components/ui/icon';
+import { SelectInput } from '@/components/ui/input';
 import {
   announcementStatuses,
-  evidenceLevels,
   userStatusValues,
+  type AnnouncementStatus,
+  type UserStatus,
 } from '@/types/company';
-import type { CompanyFilters, DeadlineFilter } from '@/types/filters';
+import type {
+  CompanyFilters,
+  DeadlineFilter,
+  SortKey,
+} from '@/types/filters';
+
+export interface ColumnVisibility {
+  position: boolean;
+  roles: boolean;
+  announcementStatus: boolean;
+  userStatus: boolean;
+  deadline: boolean;
+  contactedAt: boolean;
+  followUpAt: boolean;
+}
+
+export const DEFAULT_COLUMNS: ColumnVisibility = {
+  position: true,
+  roles: true,
+  announcementStatus: true,
+  userStatus: true,
+  deadline: true,
+  contactedAt: true,
+  followUpAt: true,
+};
+
+const COLUMN_LABELS: Record<keyof ColumnVisibility, string> = {
+  position: 'ตำแหน่ง',
+  roles: 'สายงาน',
+  announcementStatus: 'สถานะประกาศ',
+  userStatus: 'สถานะสมัคร',
+  deadline: 'กำหนดส่ง',
+  contactedAt: 'วันที่ติดต่อ',
+  followUpAt: 'วันที่ติดตาม',
+};
 
 type Options = {
   techRoles: string[];
@@ -14,6 +52,7 @@ type Options = {
   locations: string[];
   workModes: string[];
 };
+
 type Props = {
   query: string;
   onQuery: (value: string) => void;
@@ -22,6 +61,11 @@ type Props = {
   options: Options;
   resultCount: number;
   total: number;
+  sortKey?: SortKey;
+  onSortKey?: (value: SortKey) => void;
+  columns?: ColumnVisibility;
+  onColumnsChange?: (next: ColumnVisibility) => void;
+  onOpenMobileFilters?: () => void;
 };
 
 export function CompanyToolbar({
@@ -30,12 +74,15 @@ export function CompanyToolbar({
   filters,
   onFilters,
   options,
-  resultCount,
-  total,
+  sortKey = 'applicationDeadline',
+  onSortKey,
+  columns = DEFAULT_COLUMNS,
+  onColumnsChange,
+  onOpenMobileFilters,
 }: Props) {
-  const searchRef = useRef<HTMLInputElement>(null);
-  const detailsRef = useRef<HTMLDetailsElement>(null);
-  const [openUpward, setOpenUpward] = useState(false);
+  const desktopSearchRef = useRef<HTMLInputElement>(null);
+  const mobileSearchRef = useRef<HTMLInputElement>(null);
+  const [columnMenuOpen, setColumnMenuOpen] = useState(false);
 
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
@@ -51,55 +98,18 @@ export function CompanyToolbar({
         !isEditing
       ) {
         event.preventDefault();
-        searchRef.current?.focus();
+        const desktopEl = desktopSearchRef.current;
+        if (desktopEl && (desktopEl.offsetParent !== null || !mobileSearchRef.current?.offsetParent)) {
+          desktopEl.focus();
+        } else {
+          mobileSearchRef.current?.focus();
+        }
       }
     };
     window.addEventListener('keydown', listener);
     return () => window.removeEventListener('keydown', listener);
   }, []);
 
-  const updatePlacement = useCallback(() => {
-    if (!detailsRef.current?.open) return;
-    const rect = detailsRef.current.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
-    // If space below is tight and more room exists above, open upward to avoid page overflow
-    setOpenUpward(spaceBelow < 460 && spaceAbove > spaceBelow);
-  }, []);
-
-  useEffect(() => {
-    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
-      if (
-        detailsRef.current?.open &&
-        !detailsRef.current.contains(event.target as Node)
-      ) {
-        detailsRef.current.open = false;
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && detailsRef.current?.open) {
-        detailsRef.current.open = false;
-      }
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('resize', updatePlacement);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('resize', updatePlacement);
-    };
-  }, [updatePlacement]);
-
-  const toggle = <K extends keyof CompanyFilters>(key: K, value: string) => {
-    const current = filters[key] as string[];
-    onFilters({
-      ...filters,
-      [key]: current.includes(value)
-        ? current.filter((item) => item !== value)
-        : [...current, value],
-    });
-  };
   const activeCount =
     filters.announcementStatuses.length +
     filters.userStatuses.length +
@@ -109,259 +119,255 @@ export function CompanyToolbar({
     filters.locations.length +
     filters.workModes.length +
     (filters.deadline === 'all' ? 0 : 1);
-  const clear = () =>
-    onFilters({
-      ...filters,
-      announcementStatuses: [],
-      userStatuses: [],
-      techRoles: [],
-      programTypes: [],
-      evidenceLevels: [],
-      locations: [],
-      workModes: [],
-      deadline: 'all',
-    });
+
+  const visibleColumnCount =
+    1 + Object.values(columns).filter(Boolean).length;
+
+  const selectedRole = filters.techRoles[0] ?? '';
+  const selectedAnnouncement = filters.announcementStatuses[0] ?? '';
+  const selectedUserStatus = filters.userStatuses[0] ?? '';
+
   return (
-    <div className="directory-toolbar">
-      <div className="toolbar-row">
-        <label className="search-box">
-          <Search size={18} aria-hidden="true" />
+    <section aria-label="ค้นหาและตัวกรอง" className="flex flex-col gap-3">
+      {/* Mobile / Tablet Search & Filter Trigger (< lg) */}
+      <div className="flex lg:hidden items-center gap-2">
+        <label className="relative flex items-center flex-1 min-w-0">
+          <Icon
+            name="search"
+            size={20}
+            className="text-text-secondary absolute left-3 pointer-events-none"
+          />
           <input
-            ref={searchRef}
+            ref={mobileSearchRef}
+            type="text"
+            inputMode="search"
             value={query}
             onChange={(event) => onQuery(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Escape') onQuery('');
             }}
-            placeholder="ค้นหาชื่อ ชื่อเต็ม โครงการ สายงาน ที่ตั้ง หรือหมายเหตุ…"
-            aria-label="ค้นหาบริษัท"
+            placeholder="ค้นหาบริษัทหรือตำแหน่ง..."
+            aria-label="ค้นหาบริษัท (มือถือ)"
+            className="w-full min-h-11 pl-10 pr-3 rounded-[8px] border border-border bg-surface text-body-md text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
           />
-          <kbd aria-hidden="true">Ctrl K</kbd>
         </label>
-        <details
-          ref={detailsRef}
-          className="filter-menu"
-          onToggle={updatePlacement}
+        <button
+          type="button"
+          onClick={onOpenMobileFilters}
+          aria-label="กรองและเรียงลำดับ"
+          className={`inline-flex items-center justify-center gap-1 min-h-11 px-3 rounded-[8px] border bg-surface font-label text-label-md shrink-0 cursor-pointer transition-colors duration-state-change ${
+            activeCount > 0
+              ? 'border-accent text-accent'
+              : 'border-border text-text-primary hover:bg-surface-subtle'
+          }`}
         >
-          <summary>
-            <Filter size={17} />
-            ตัวกรอง{activeCount > 0 && <span>{activeCount}</span>}
-          </summary>
-          <div className={`filter-popover${openUpward ? ' open-up' : ''}`}>
-            <div className="filter-popover-header">
-              <div className="filter-popover-title">
-                <SlidersHorizontal size={15} className="filter-title-icon" aria-hidden="true" />
-                <span>ตัวกรองการค้นหา</span>
-                {activeCount > 0 && (
-                  <span className="filter-header-badge">{activeCount}</span>
-                )}
-              </div>
-              {activeCount > 0 && (
-                <button type="button" className="filter-reset-header-btn" onClick={clear}>
-                  <RotateCcw size={13} aria-hidden="true" />
-                  <span>ล้างตัวกรอง</span>
-                </button>
-              )}
-            </div>
-
-            <div className="filter-popover-cols">
-              <div className="filter-col">
-                <FilterGroup
-                  title="สถานะประกาศ"
-                  values={announcementStatuses}
-                  selected={filters.announcementStatuses}
-                  onToggle={(value) => toggle('announcementStatuses', value)}
-                  searchable={false}
-                />
-                <FilterGroup
-                  title="สาย Tech"
-                  values={options.techRoles}
-                  selected={filters.techRoles}
-                  onToggle={(value) => toggle('techRoles', value)}
-                  searchable={true}
-                  scrollable={true}
-                />
-                <FilterGroup
-                  title="ประเภทโปรแกรม"
-                  values={options.programTypes}
-                  selected={filters.programTypes}
-                  onToggle={(value) => toggle('programTypes', value)}
-                  searchable={false}
-                />
-                <FilterGroup
-                  title="ระดับหลักฐาน"
-                  values={evidenceLevels}
-                  selected={filters.evidenceLevels}
-                  onToggle={(value) => toggle('evidenceLevels', value)}
-                  compact
-                  searchable={false}
-                />
-              </div>
-
-              <div className="filter-col">
-                <FilterGroup
-                  title="สถานะของคุณ"
-                  values={userStatusValues}
-                  selected={filters.userStatuses}
-                  onToggle={(value) => toggle('userStatuses', value)}
-                  searchable={false}
-                />
-                <FilterGroup
-                  title="ที่ตั้ง"
-                  values={options.locations}
-                  selected={filters.locations}
-                  onToggle={(value) => toggle('locations', value)}
-                  searchable={true}
-                  scrollable={true}
-                />
-                <FilterGroup
-                  title="รูปแบบทำงาน"
-                  values={options.workModes}
-                  selected={filters.workModes}
-                  onToggle={(value) => toggle('workModes', value)}
-                  searchable={true}
-                  scrollable={true}
-                />
-                <div className="filter-select-wrapper">
-                  <label className="filter-select">
-                    <span className="filter-select-label">Deadline</span>
-                    <select
-                      value={filters.deadline}
-                      onChange={(event) =>
-                        onFilters({
-                          ...filters,
-                          deadline: event.target.value as DeadlineFilter,
-                        })
-                      }
-                    >
-                      <option value="all">ทั้งหมด</option>
-                      <option value="14">ภายใน 14 วัน</option>
-                      <option value="30">ภายใน 30 วัน</option>
-                      <option value="overdue">เลยกำหนด</option>
-                      <option value="none">ไม่มี deadline</option>
-                    </select>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-        </details>
-        <button className="mobile-filter-button" aria-label="เปิดตัวกรอง">
-          <SlidersHorizontal size={18} />
-          <span>{activeCount || ''}</span>
+          <Icon name="tune" size={18} />
+          <span>กรอง</span>
+          {activeCount > 0 && (
+            <span className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-accent text-on-accent text-[11px] font-semibold tabular-nums">
+              {activeCount}
+            </span>
+          )}
         </button>
       </div>
-      <div className="result-row">
-        <p>
-          ผลลัพธ์ <strong>{resultCount}</strong> จาก {total} บริษัท
-        </p>
-        {activeCount > 0 && <button onClick={clear}>ล้างตัวกรองทั้งหมด</button>}
-      </div>
-    </div>
-  );
-}
 
-function FilterGroup({
-  title,
-  values,
-  selected,
-  onToggle,
-  searchable,
-  compact = false,
-  scrollable,
-}: {
-  title: string;
-  values: readonly string[];
-  selected: readonly string[];
-  onToggle: (value: string) => void;
-  searchable?: boolean;
-  compact?: boolean;
-  scrollable?: boolean;
-}) {
-  const [filterText, setFilterText] = useState('');
-  const hasSearch = searchable !== undefined ? searchable : values.length > 15;
-  const isScrollable = scrollable !== undefined ? scrollable : hasSearch;
+      {/* Desktop Toolbar (>= lg): single row at 1440px */}
+      <div className="hidden lg:flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+        <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 flex-1 min-w-0">
+          <label className="relative flex items-center min-w-[190px] flex-1 max-w-[270px]">
+            <Icon
+              name="search"
+              size={20}
+              className="text-text-secondary absolute left-3 pointer-events-none"
+            />
+            <input
+              ref={desktopSearchRef}
+              type="text"
+              inputMode="search"
+              value={query}
+              onChange={(event) => onQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') onQuery('');
+              }}
+              placeholder="ค้นหาชื่อบริษัทหรือตำแหน่ง..."
+              aria-label="ค้นหาบริษัท"
+              className="w-full min-h-11 pl-10 pr-3 rounded-[8px] border border-border bg-surface text-body-md text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+            />
+          </label>
 
-  const filteredValues = useMemo(() => {
-    if (!filterText.trim()) return values;
-    const q = filterText.toLowerCase().trim();
-    return values.filter((v) => v.toLowerCase().includes(q));
-  }, [values, filterText]);
+          <SelectInput
+            compact
+            aria-label="กรองตามสายงาน"
+            value={selectedRole}
+            className="max-w-[132px]"
+            onChange={(event) =>
+              onFilters({
+                ...filters,
+                techRoles: event.target.value ? [event.target.value] : [],
+              })
+            }
+          >
+            <option value="">สายงาน: ทั้งหมด</option>
+            {options.techRoles.map((role) => (
+              <option key={role} value={role}>
+                {role}
+              </option>
+            ))}
+          </SelectInput>
 
-  const displayedValues = useMemo(() => {
-    if (filterText.trim()) {
-      return filteredValues.slice(0, 40);
-    }
-    if (hasSearch && values.length > 12) {
-      const selectedSet = new Set(selected);
-      const selectedItems = values.filter((v) => selectedSet.has(v));
-      const unselectedItems = values.filter((v) => !selectedSet.has(v));
-      return [
-        ...selectedItems,
-        ...unselectedItems.slice(0, Math.max(0, 12 - selectedItems.length)),
-      ];
-    }
-    return values;
-  }, [values, filteredValues, filterText, hasSearch, selected]);
+          <SelectInput
+            compact
+            aria-label="กรองตามสถานะประกาศ"
+            value={selectedAnnouncement}
+            className="max-w-[132px]"
+            onChange={(event) =>
+              onFilters({
+                ...filters,
+                announcementStatuses: event.target.value
+                  ? [event.target.value as AnnouncementStatus]
+                  : [],
+              })
+            }
+          >
+            <option value="">ประกาศ: ทั้งหมด</option>
+            {announcementStatuses.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
+          </SelectInput>
 
-  if (!values.length) return null;
+          <SelectInput
+            compact
+            aria-label="กรองตามสถานะสมัคร"
+            value={selectedUserStatus}
+            className="max-w-[152px]"
+            onChange={(event) =>
+              onFilters({
+                ...filters,
+                userStatuses: event.target.value
+                  ? [event.target.value as Exclude<UserStatus, null>]
+                  : [],
+              })
+            }
+          >
+            <option value="">สถานะสมัคร: ทั้งหมด</option>
+            {userStatusValues.map((status) => (
+              <option key={status} value={status}>
+                {status}
+              </option>
+            ))}
+          </SelectInput>
 
-  return (
-    <fieldset
-      className={`filter-group${compact ? ' filter-group-compact' : ''}${
-        isScrollable ? ' filter-group-scrollable' : ''
-      }`}
-    >
-      <div className="filter-group-header">
-        <legend>{title}</legend>
-        {selected.length > 0 && (
-          <span className="filter-group-count">{selected.length}</span>
-        )}
-      </div>
-      {hasSearch && (
-        <div className="filter-group-search">
-          <Search size={13} className="filter-search-icon" aria-hidden="true" />
-          <input
-            type="text"
-            placeholder={`ค้นหา ${title}...`}
-            value={filterText}
-            onChange={(e) => setFilterText(e.target.value)}
-            aria-label={`ค้นหา ${title}`}
-          />
-          {filterText && (
-            <button
-              type="button"
-              onClick={() => setFilterText('')}
-              aria-label="ล้างการค้นหา"
+          <SelectInput
+            compact
+            aria-label="ช่วงกำหนดส่ง"
+            value={filters.deadline}
+            className="max-w-[136px]"
+            onChange={(event) =>
+              onFilters({
+                ...filters,
+                deadline: event.target.value as DeadlineFilter,
+              })
+            }
+          >
+            <option value="all">กำหนดส่ง: ทั้งหมด</option>
+            <option value="7">ภายใน 7 วัน</option>
+            <option value="14">ภายใน 14 วัน</option>
+            <option value="30">ภายใน 30 วัน</option>
+            <option value="overdue">เกินกำหนด</option>
+            <option value="none">ไม่มีกำหนดส่ง</option>
+          </SelectInput>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {onSortKey && (
+            <SelectInput
+              compact
+              aria-label="เรียงลำดับ"
+              value={sortKey}
+              className="max-w-[172px]"
+              onChange={(event) => onSortKey(event.target.value as SortKey)}
             >
-              ×
-            </button>
+              <option value="applicationDeadline">เรียง: กำหนดส่งใกล้สุด</option>
+              <option value="companyName">เรียง: ชื่อบริษัท (A-Z)</option>
+              <option value="followUpAt">เรียง: วันติดตาม</option>
+              <option value="default">เรียง: สถานะประกาศ</option>
+            </SelectInput>
+          )}
+
+          {onColumnsChange && (
+            <DropdownMenu
+              open={columnMenuOpen}
+              onOpenChange={setColumnMenuOpen}
+              align="right"
+              widthClass="w-52"
+              menuLabel="เลือกคอลัมน์ที่แสดง"
+              trigger={({ ref, onClick, ...aria }) => (
+                <button
+                  ref={ref}
+                  type="button"
+                  onClick={onClick}
+                  className={`inline-flex items-center gap-1.5 min-h-11 px-3 rounded-[8px] border bg-surface font-label text-label-md transition-colors duration-state-change cursor-pointer ${
+                    columnMenuOpen
+                      ? 'border-accent text-accent'
+                      : 'border-border text-text-primary hover:bg-surface-subtle'
+                  }`}
+                  {...aria}
+                >
+                  <Icon name="view_column" size={18} />
+                  <span className="tabular-nums">
+                    คอลัมน์ ({visibleColumnCount}/8)
+                  </span>
+                </button>
+              )}
+            >
+              <div className="px-2 py-1.5 flex items-center justify-between border-b border-border mb-1">
+                <span className="font-label text-label-sm text-text-secondary">
+                  แสดงคอลัมน์
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onColumnsChange(DEFAULT_COLUMNS)}
+                  className="font-label text-label-sm text-accent hover:underline cursor-pointer"
+                >
+                  ทั้งหมด
+                </button>
+              </div>
+              <label className="flex items-center justify-between px-2.5 py-2 rounded-[8px] text-text-secondary font-label text-label-md opacity-70 cursor-not-allowed">
+                <span>บริษัท</span>
+                <input
+                  type="checkbox"
+                  checked
+                  disabled
+                  className="stitch-checkbox"
+                />
+              </label>
+              {(
+                Object.keys(COLUMN_LABELS) as (keyof ColumnVisibility)[]
+              ).map((key) => (
+                <label
+                  key={key}
+                  className="flex items-center justify-between px-2.5 py-2 rounded-[8px] text-text-primary hover:bg-surface-subtle font-label text-label-md cursor-pointer"
+                >
+                  <span>{COLUMN_LABELS[key]}</span>
+                  <input
+                    type="checkbox"
+                    checked={columns[key]}
+                    onChange={(event) =>
+                      onColumnsChange({
+                        ...columns,
+                        [key]: event.target.checked,
+                      })
+                    }
+                    className="stitch-checkbox"
+                  />
+                </label>
+              ))}
+            </DropdownMenu>
           )}
         </div>
-      )}
-      <div className="filter-group-items">
-        {displayedValues.map((value) => (
-          <label key={value} title={value} className="filter-chip-label">
-            <input
-              type="checkbox"
-              checked={selected.includes(value)}
-              onChange={() => onToggle(value)}
-            />
-            <span className="filter-chip">
-              <Check size={13} className="filter-chip-check" aria-hidden="true" />
-              <span className="filter-chip-text">{value}</span>
-            </span>
-          </label>
-        ))}
-        {displayedValues.length === 0 && (
-          <p className="filter-empty-text">ไม่พบรายการ</p>
-        )}
       </div>
-      {hasSearch && !filterText && values.length > displayedValues.length && (
-        <p className="filter-hint">
-          แสดง {displayedValues.length} จาก {values.length} รายการ (พิมพ์ค้นหาเพื่อดูเพิ่มเติม)
-        </p>
-      )}
-    </fieldset>
+    </section>
   );
 }

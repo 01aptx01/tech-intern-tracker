@@ -1,15 +1,99 @@
-import { Building2, CalendarClock, CircleCheckBig, Send, Sparkles } from "lucide-react";
-import { dashboardAnalytics } from "@/lib/companies/analytics";
-import type { CompanyRecord } from "@/types/company";
+import { Card } from '@/components/ui/card';
+import { Icon } from '@/components/ui/icon';
+import { daysUntil } from '@/lib/companies/analytics';
+import type { CompanyRecord } from '@/types/company';
+
+interface KpiItem {
+  id: string;
+  labelDesktop: string;
+  labelMobile: string;
+  value: number;
+  icon: string;
+  iconClassName: string;
+}
 
 export function KpiGrid({ records }: { records: CompanyRecord[] }) {
-  const stats = dashboardAnalytics(records);
-  const cards = [
-    { label: "บริษัททั้งหมด", value: stats.total, icon: Building2, tone: "teal" },
-    { label: "เปิดรับ + Rolling", value: stats.openOrRolling, icon: Sparkles, tone: "indigo" },
-    { label: "ใกล้ deadline 14 วัน", value: stats.deadline14, icon: CalendarClock, tone: "amber" },
-    { label: "กำลังดำเนินการ", value: stats.inProgress, icon: Send, tone: "sky" },
-    { label: "รับแล้ว", value: stats.accepted, icon: CircleCheckBig, tone: "green" },
+  const total = records.length;
+  const applied = records.filter(
+    (record) =>
+      record.userStatus === 'ติดต่อแล้ว' ||
+      record.userStatus === 'กำลังดำเนินการ' ||
+      record.userStatus === 'รับแล้ว',
+  ).length;
+  const followUp = records.filter(
+    (record) =>
+      record.followUpAt !== null &&
+      record.userStatus !== 'รับแล้ว' &&
+      record.userStatus !== 'ไม่รับ',
+  ).length;
+  const deadline30 = records.filter((record) => {
+    const days = daysUntil(record.applicationDeadline);
+    return days !== null && days >= 0 && days <= 30;
+  }).length;
+
+  const items: KpiItem[] = [
+    {
+      id: 'total',
+      labelDesktop: 'บริษัททั้งหมด',
+      labelMobile: 'บริษัททั้งหมด',
+      value: total,
+      icon: 'apartment',
+      iconClassName: 'text-text-secondary',
+    },
+    {
+      id: 'applied',
+      labelDesktop: 'สมัครแล้ว',
+      labelMobile: 'สมัครแล้ว',
+      value: applied,
+      icon: 'task_alt',
+      iconClassName: 'text-accent',
+    },
+    {
+      id: 'followUp',
+      labelDesktop: 'ต้องติดตาม',
+      labelMobile: 'ต้องติดตาม',
+      value: followUp,
+      icon: 'notifications_active',
+      iconClassName: 'text-on-status-warning-bg',
+    },
+    {
+      id: 'deadline30',
+      labelDesktop: 'กำหนดส่งใน 30 วัน',
+      labelMobile: 'ส่งใน 30 วัน',
+      value: deadline30,
+      icon: 'event',
+      iconClassName: 'text-on-status-info-bg',
+    },
   ];
-  return <section className="kpi-grid" aria-label="ภาพรวม"><h2 className="sr-only">ภาพรวม</h2>{cards.map(({ label, value, icon: Icon, tone }) => <article className={`kpi-card tone-${tone}`} key={label}><span className="kpi-icon"><Icon size={19} /></span><p>{label}</p><strong>{value}</strong></article>)}</section>;
+
+  return (
+    <section
+      aria-label="สรุปตัวเลขสำคัญ"
+      className="grid grid-cols-2 md:grid-cols-4 gap-3 lg:gap-4"
+    >
+      {items.map((item) => (
+        <Card
+          key={item.id}
+          as="article"
+          padding="base"
+          className="flex flex-col gap-1"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-label text-label-md text-text-secondary">
+              <span className="hidden lg:inline">{item.labelDesktop}</span>
+              <span className="lg:hidden">{item.labelMobile}</span>
+            </span>
+            <Icon
+              name={item.icon}
+              size={18}
+              className={`hidden lg:inline-block ${item.iconClassName}`}
+            />
+          </div>
+          <p className="font-headline text-headline-lg-mobile lg:text-headline-lg text-text-primary tabular-nums">
+            {item.value}
+          </p>
+        </Card>
+      ))}
+    </section>
+  );
 }

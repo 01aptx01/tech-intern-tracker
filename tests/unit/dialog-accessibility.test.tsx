@@ -49,16 +49,19 @@ describe('accessible modal lifecycle', () => {
     const dialog = await screen.findByRole('dialog', { name: 'เพิ่มบริษัทใหม่' });
     expect(dialog).toHaveAttribute('open');
     expect(dialog).toHaveClass('company-editor');
-    expect(screen.getByRole('textbox', { name: /ชื่อที่รู้จัก/ })).toBeRequired();
-    expect(screen.getByRole('textbox', { name: /ชื่อเต็ม/ })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /ชื่อบริษัท/ })).toBeRequired();
     expect(
       screen.getByRole('textbox', { name: /โครงการที่เปิดรับ/ }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('combobox', { name: /สถานะประกาศ/ }),
     ).toBeRequired();
+    expect(screen.getByRole('textbox', { name: /ชื่อบริษัท/ })).toHaveFocus();
+    await userEvent.click(
+      screen.getByRole('button', { name: /รายละเอียดเพิ่มเติมใน Excel/ }),
+    );
+    expect(screen.getByRole('textbox', { name: /ชื่อเต็ม/ })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: /ระดับหลักฐาน/ })).toBeRequired();
-    expect(screen.getByRole('textbox', { name: /ชื่อที่รู้จัก/ })).toHaveFocus();
 
     unmount();
     expect(opener).toHaveFocus();
@@ -99,7 +102,7 @@ describe('accessible modal lifecycle', () => {
       />,
     );
     await userEvent.click(
-      await screen.findByRole('button', { name: 'ลบรายการนี้' }),
+      await screen.findByRole('button', { name: 'ลบรายการบริษัท' }),
     );
     expect(
       screen.getByRole('textbox', { name: 'พิมพ์ Example Co เพื่อยืนยันการลบ' }),

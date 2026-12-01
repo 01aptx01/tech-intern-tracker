@@ -19,3 +19,21 @@ export async function createBackup(filePath: string, backupDir: string) {
     throw Object.assign(new Error("สร้าง backup ไม่สำเร็จ จึงยกเลิกการบันทึก", { cause }), { code: "BACKUP_FAILED", status: 500 });
   }
 }
+
+export async function getLatestBackupTimestamp(
+  filePath: string,
+  backupDir: string,
+): Promise<string | null> {
+  try {
+    const base = path.basename(filePath, ".xlsx");
+    const entries = (await fs.readdir(backupDir))
+      .filter((name) => name.startsWith(`${base}.`) && name.endsWith(".xlsx"))
+      .sort()
+      .reverse();
+    if (!entries.length) return null;
+    const stat = await fs.stat(path.join(backupDir, entries[0]));
+    return stat.mtime.toISOString();
+  } catch {
+    return null;
+  }
+}

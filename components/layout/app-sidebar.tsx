@@ -1,0 +1,116 @@
+'use client';
+
+import { useTheme } from '@/components/providers/theme-provider';
+import { Icon } from '@/components/ui/icon';
+import { useHydrated } from '@/hooks/use-hydrated';
+import { formatThaiTime } from '@/lib/companies/format';
+import type { WorkbookSnapshot } from '@/types/company';
+import { NAV_ITEMS, type AppTab } from './navigation-types';
+
+export interface AppSidebarProps {
+  activeTab: AppTab;
+  onSelectTab: (tab: AppTab) => void;
+  syncStatus: WorkbookSnapshot['syncStatus'];
+  lastSyncedAt: string;
+  hasConflict?: boolean;
+  onSync: () => void;
+}
+
+export function AppSidebar({
+  activeTab,
+  onSelectTab,
+  syncStatus,
+  lastSyncedAt,
+  hasConflict = false,
+  onSync,
+}: AppSidebarProps) {
+  const { toggleTheme } = useTheme();
+  const hydrated = useHydrated();
+  const syncTime = hydrated ? formatThaiTime(lastSyncedAt) : '--:--';
+
+  const dotClass =
+    syncStatus === 'error'
+      ? 'bg-danger'
+      : syncStatus === 'locked' ||
+          syncStatus === 'reading' ||
+          syncStatus === 'writing' ||
+          hasConflict
+        ? 'bg-on-status-warning-bg'
+        : 'bg-accent';
+
+  const dotLabel =
+    syncStatus === 'error'
+      ? 'พบข้อผิดพลาด'
+      : syncStatus === 'locked'
+        ? 'ไฟล์ถูกล็อก'
+        : syncStatus === 'reading' || syncStatus === 'writing'
+          ? 'กำลังซิงก์'
+          : hasConflict
+            ? 'พบข้อมูลแก้ไขชนกัน'
+            : 'ซิงก์ปกติ';
+
+  return (
+    <aside className="hidden lg:flex w-60 shrink-0 min-h-screen sticky top-0 h-screen bg-surface border-r border-border p-6 flex-col justify-between">
+      <div className="flex flex-col gap-8">
+        <div className="flex items-center gap-2 px-2">
+          <Icon name="track_changes" size={22} className="text-accent" />
+          <span className="font-title text-title-lg text-text-primary">
+            Intern Tracker
+          </span>
+        </div>
+
+        <nav aria-label="เมนูหลัก" className="flex flex-col gap-1">
+          {NAV_ITEMS.map((item) => {
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={isActive ? 'page' : undefined}
+                onClick={() => onSelectTab(item.id)}
+                className={`flex items-center gap-3 min-h-11 px-3 rounded-[8px] font-label text-label-lg transition-colors duration-state-change cursor-pointer text-left ${
+                  isActive
+                    ? 'bg-surface-subtle text-accent'
+                    : 'text-text-secondary hover:bg-surface-subtle'
+                }`}
+              >
+                <Icon name={item.icon} size={20} />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="flex flex-col gap-2 pt-4 border-t border-border">
+        <button
+          type="button"
+          onClick={onSync}
+          disabled={syncStatus === 'reading' || syncStatus === 'writing'}
+          title="คลิกเพื่อซิงก์ข้อมูลจาก Excel ตอนนี้"
+          className="flex items-center justify-between px-2 py-1 rounded-[8px] hover:bg-surface-subtle transition-colors duration-state-change cursor-pointer disabled:cursor-wait"
+        >
+          <span className="font-label text-label-sm text-text-secondary tabular-nums">
+            {syncStatus === 'reading' || syncStatus === 'writing'
+              ? 'กำลังซิงก์...'
+              : `ซิงก์ล่าสุด ${syncTime}`}
+          </span>
+          <span
+            className={`inline-block w-2 h-2 rounded-full ${dotClass}`}
+            aria-label={dotLabel}
+          />
+        </button>
+
+        <button
+          id="theme-toggle"
+          type="button"
+          onClick={toggleTheme}
+          className="flex items-center justify-between min-h-11 px-3 rounded-[8px] border border-border text-text-secondary hover:bg-surface-subtle font-label text-label-md transition-colors duration-state-change cursor-pointer"
+        >
+          <span>สลับธีมสว่าง/มืด</span>
+          <Icon name="contrast" size={18} />
+        </button>
+      </div>
+    </aside>
+  );
+}

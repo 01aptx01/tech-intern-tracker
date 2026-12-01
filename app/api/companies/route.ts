@@ -10,7 +10,14 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const snapshot = await getSnapshot({ fresh: true });
-    return ok({ records: snapshot.records, total: snapshot.total, syncStatus: snapshot.syncStatus, errorMessage: snapshot.errorMessage }, snapshot);
+    return ok({
+      records: snapshot.records,
+      total: snapshot.total,
+      syncStatus: snapshot.syncStatus,
+      errorMessage: snapshot.errorMessage,
+      sourceFileName: snapshot.sourceFileName,
+      lastBackupAt: snapshot.lastBackupAt ?? null,
+    }, snapshot);
   } catch (error) { return fail(error); }
 }
 

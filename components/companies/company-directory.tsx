@@ -1,23 +1,27 @@
 'use client';
-import {
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  Eye,
-  Save,
-  Search,
-} from 'lucide-react';
+
 import { useMemo, useState } from 'react';
-import { CompanyToolbar } from './company-toolbar';
-import { StatusBadge } from './status-badge';
-import { filterCompanies, sortCompanies } from '@/lib/companies/filters';
+import { Button } from '@/components/ui/button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Icon } from '@/components/ui/icon';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { filterCompanies, sortCompanies } from '@/lib/companies/filters';
 import {
-  userStatusValues,
-  type CompanyRecord,
-  type UserStatus,
-} from '@/types/company';
-import type { CompanyFilters, SortDirection, SortKey } from '@/types/filters';
+  formatDeadlineCountdown,
+  formatThaiShortDate,
+} from '@/lib/companies/format';
+import type { CompanyRecord, UserStatus } from '@/types/company';
+import type { CompanyFilters, SortKey } from '@/types/filters';
+import {
+  CompanyToolbar,
+  DEFAULT_COLUMNS,
+  type ColumnVisibility,
+} from './company-toolbar';
+import {
+  MobileFilterSheet,
+  type MobileCardExtraFields,
+} from './mobile-filter-sheet';
+import { InlineStatusDropdown, StatusBadge } from './status-badge';
 
 const initialFilters: CompanyFilters = {
   query: '',
@@ -31,52 +35,64 @@ const initialFilters: CompanyFilters = {
   deadline: 'all',
 };
 
-type Props = {
+function getPrimaryPosition(record: CompanyRecord): string {
+  if (record.openPrograms.length > 0) return record.openPrograms[0];
+  if (record.business) return record.business;
+  return '—';
+}
+
+function getPrimaryTrack(record: CompanyRecord): string {
+  if (record.techRoles.length === 0) return '—';
+  if (record.techRoles.length <= 2) return record.techRoles.join(' / ');
+  return `${record.techRoles.slice(0, 2).join(' / ')} +${record.techRoles.length - 2}`;
+}
+
+export interface CompanyDirectoryProps {
   records: CompanyRecord[];
   mutationsDisabled?: boolean;
   onOpen: (record: CompanyRecord) => void;
   onQuickStatus: (record: CompanyRecord, status: UserStatus) => Promise<void>;
-};
+  onAdd?: () => void;
+}
+
 export function CompanyDirectory({
   records,
   mutationsDisabled = false,
   onOpen,
   onQuickStatus,
-}: Props) {
+  onAdd,
+}: CompanyDirectoryProps) {
   const [query, setQuery] = useState('');
   const debounced = useDebouncedValue(query);
-  const [filters, setFilters] = useState(initialFilters);
-  const [sortKey, setSortKey] = useState<SortKey>('default');
-  const [sortDirection, setSortDirection] = useState<SortDirection>('asc');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(15);
+  const [filters, setFilters] = useState<CompanyFilters>(initialFilters);
+  const [sortKey, setSortKey] = useState<SortKey>('applicationDeadline');
+  const [columns, setColumns] = useState<ColumnVisibility>(DEFAULT_COLUMNS);
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [shown, setShown] = useState({
-    roles: true,
-    location: true,
-    deadline: true,
-    status: true,
-    followUp: true,
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [extraFields, setExtraFields] = useState<MobileCardExtraFields>({
+    followUpAt: false,
+    contactedAt: false,
   });
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
+
   const effective = useMemo(
     () => ({ ...filters, query: debounced }),
     [debounced, filters],
   );
+
   const filtered = useMemo(
-    () =>
-      sortCompanies(
-        filterCompanies(records, effective),
-        sortKey,
-        sortDirection,
-      ),
-    [records, effective, sortKey, sortDirection],
+    () => sortCompanies(filterCompanies(records, effective), sortKey, 'asc'),
+    [records, effective, sortKey],
   );
+
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, pages);
   const visible = filtered.slice(
     (safePage - 1) * pageSize,
     safePage * pageSize,
   );
+
   const options = useMemo(
     () => ({
       techRoles: [
@@ -102,6 +118,7 @@ export function CompanyDirectory({
     }),
     [records],
   );
+
   const quick = async (record: CompanyRecord, status: UserStatus) => {
     setSavingId(record.id);
     try {
@@ -110,54 +127,26 @@ export function CompanyDirectory({
       setSavingId(null);
     }
   };
-  const sort = (key: SortKey) => {
-    if (sortKey === key)
-      setSortDirection((value) => (value === 'asc' ? 'desc' : 'asc'));
-    else {
-      setSortKey(key);
-      setSortDirection('asc');
-    }
+
+  const resetAll = () => {
+    setQuery('');
+    setFilters(initialFilters);
+    setPage(1);
   };
+
+  const hasActiveSearchOrFilter =
+    Boolean(debounced.trim()) ||
+    filters.announcementStatuses.length > 0 ||
+    filters.userStatuses.length > 0 ||
+    filters.techRoles.length > 0 ||
+    filters.programTypes.length > 0 ||
+    filters.evidenceLevels.length > 0 ||
+    filters.locations.length > 0 ||
+    filters.workModes.length > 0 ||
+    filters.deadline !== 'all';
+
   return (
-    <section
-      id="company-directory"
-      className="panel directory"
-      aria-labelledby="directory-title"
-    >
-      <div className="directory-heading">
-        <div>
-          <p className="eyebrow" lang="en">
-            SEARCHABLE DIRECTORY
-          </p>
-          <h2 id="directory-title">บริษัทฝึกงาน</h2>
-        </div>
-        <details className="column-picker">
-          <summary>คอลัมน์</summary>
-          <div>
-            {Object.entries({
-              roles: 'สาย Tech',
-              location: 'ที่ตั้ง',
-              deadline: 'Deadline',
-              status: 'สถานะของคุณ',
-              followUp: 'Follow-up',
-            }).map(([key, label]) => (
-              <label key={key}>
-                <input
-                  type="checkbox"
-                  checked={shown[key as keyof typeof shown]}
-                  onChange={() =>
-                    setShown((current) => ({
-                      ...current,
-                      [key]: !current[key as keyof typeof current],
-                    }))
-                  }
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-        </details>
-      </div>
+    <div id="company-directory" className="flex flex-col gap-4 lg:gap-6">
       <CompanyToolbar
         query={query}
         onQuery={(value) => {
@@ -172,298 +161,356 @@ export function CompanyDirectory({
         options={options}
         resultCount={filtered.length}
         total={records.length}
+        sortKey={sortKey}
+        onSortKey={(value) => {
+          setSortKey(value);
+          setPage(1);
+        }}
+        columns={columns}
+        onColumnsChange={setColumns}
+        onOpenMobileFilters={() => setMobileFiltersOpen(true)}
       />
+
       <output className="sr-only" aria-live="polite" aria-atomic="true">
-        ผลลัพธ์ {filtered.length} จาก {records.length} บริษัท หน้า {safePage} จาก{' '}
-        {pages}
+        ผลลัพธ์ {filtered.length} จาก {records.length} บริษัท
       </output>
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <Sortable
-                label="ชื่อที่รู้จัก"
-                active={sortKey === 'companyName'}
-                direction={sortDirection}
-                onClick={() => sort('companyName')}
-              />
-              {shown.roles && <th scope="col">สาย Tech</th>}
-              {shown.location && <th scope="col">ที่ตั้ง</th>}
-              <Sortable
-                label="สถานะประกาศ"
-                active={sortKey === 'announcementStatus'}
-                direction={sortDirection}
-                onClick={() => sort('announcementStatus')}
-              />
-              {shown.deadline && (
-                <Sortable
-                  label="Deadline"
-                  active={sortKey === 'applicationDeadline'}
-                  direction={sortDirection}
-                  onClick={() => sort('applicationDeadline')}
-                />
-              )}
-              {shown.status && <th scope="col">สถานะของคุณ</th>}
-              {shown.followUp && (
-                <Sortable
-                  label="Follow-up"
-                  active={sortKey === 'followUpAt'}
-                  direction={sortDirection}
-                  onClick={() => sort('followUpAt')}
-                />
-              )}
-              <th scope="col">
-                <span className="sr-only">ดำเนินการ</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((record) => (
-              <tr key={record.id}>
-                <td>
-                  <button
-                    className="company-name"
-                    onClick={() => onOpen(record)}
+
+      {visible.length === 0 ? (
+        records.length === 0 ? (
+          <EmptyState
+            icon="inbox"
+            title="ยังไม่มีรายการบริษัท"
+            description="กด “เพิ่มบริษัท” เพื่อเริ่มติดตามการสมัคร"
+            action={
+              onAdd && (
+                <Button variant="primary" size="md" icon="add" onClick={onAdd}>
+                  เพิ่มบริษัท
+                </Button>
+              )
+            }
+          />
+        ) : (
+          <EmptyState
+            icon="search_off"
+            title="ไม่พบบริษัทที่ตรงกับตัวกรอง"
+            description="ลองเปลี่ยนคำค้นหาหรือล้างตัวกรองที่เลือกไว้"
+            action={
+              hasActiveSearchOrFilter && (
+                <Button variant="secondary" size="sm" onClick={resetAll}>
+                  ล้างคำค้นหาและตัวกรอง
+                </Button>
+              )
+            }
+          />
+        )
+      ) : (
+        <>
+          {/* Desktop Table (>= lg) */}
+          <div className="hidden lg:block w-full overflow-x-auto rounded-[12px] bg-surface border border-border">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-border bg-surface-subtle/50">
+                  <th
+                    scope="col"
+                    className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
                   >
-                    <Highlight text={record.companyName} query={debounced} />
+                    บริษัท
+                  </th>
+                  {columns.position && (
+                    <th
+                      scope="col"
+                      className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
+                    >
+                      ตำแหน่ง
+                    </th>
+                  )}
+                  {columns.roles && (
+                    <th
+                      scope="col"
+                      className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
+                    >
+                      สายงาน
+                    </th>
+                  )}
+                  {columns.announcementStatus && (
+                    <th
+                      scope="col"
+                      className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
+                    >
+                      สถานะประกาศ
+                    </th>
+                  )}
+                  {columns.userStatus && (
+                    <th
+                      scope="col"
+                      className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
+                    >
+                      สถานะสมัคร
+                    </th>
+                  )}
+                  {columns.deadline && (
+                    <th
+                      scope="col"
+                      className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
+                    >
+                      กำหนดส่ง
+                    </th>
+                  )}
+                  {columns.contactedAt && (
+                    <th
+                      scope="col"
+                      className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
+                    >
+                      วันที่ติดต่อ
+                    </th>
+                  )}
+                  {columns.followUpAt && (
+                    <th
+                      scope="col"
+                      className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
+                    >
+                      วันที่ติดตาม
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {visible.map((record) => {
+                  const countdown = formatDeadlineCountdown(
+                    record.applicationDeadline,
+                  );
+                  const deadlineColor =
+                    countdown?.tone === 'error'
+                      ? 'text-on-status-error-bg'
+                      : countdown?.tone === 'warning'
+                        ? 'text-on-status-warning-bg'
+                        : 'text-text-secondary';
+
+                  return (
+                    <tr
+                      key={record.id}
+                      className="hover:bg-surface-subtle/40 transition-colors duration-state-change"
+                    >
+                      <td className="py-3 px-4 font-body text-body-md font-medium text-text-primary whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => onOpen(record)}
+                          className="text-left hover:text-accent transition-colors duration-state-change cursor-pointer"
+                        >
+                          <Highlight
+                            text={record.companyName}
+                            query={debounced}
+                          />
+                        </button>
+                      </td>
+                      {columns.position && (
+                        <td className="py-3 px-4 font-body text-body-md text-text-secondary max-w-[210px] truncate">
+                          <button
+                            type="button"
+                            onClick={() => onOpen(record)}
+                            className="w-full text-left truncate cursor-pointer hover:text-text-primary transition-colors duration-state-change"
+                          >
+                            <Highlight
+                              text={getPrimaryPosition(record)}
+                              query={debounced}
+                            />
+                          </button>
+                        </td>
+                      )}
+                      {columns.roles && (
+                        <td className="py-3 px-4 font-label text-label-md text-text-secondary max-w-[130px] truncate">
+                          <Highlight
+                            text={getPrimaryTrack(record)}
+                            query={debounced}
+                          />
+                        </td>
+                      )}
+                      {columns.announcementStatus && (
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <StatusBadge status={record.announcementStatus} />
+                        </td>
+                      )}
+                      {columns.userStatus && (
+                        <td className="py-3 px-4 whitespace-nowrap">
+                          <InlineStatusDropdown
+                            companyName={record.companyName}
+                            value={record.userStatus}
+                            disabled={mutationsDisabled}
+                            saving={savingId === record.id}
+                            size="table"
+                            onChange={(next) => void quick(record, next)}
+                          />
+                        </td>
+                      )}
+                      {columns.deadline && (
+                        <td
+                          className={`py-3 px-4 font-label text-label-md tabular-nums whitespace-nowrap ${deadlineColor}`}
+                        >
+                          {formatThaiShortDate(record.applicationDeadline)}
+                        </td>
+                      )}
+                      {columns.contactedAt && (
+                        <td className="py-3 px-4 font-label text-label-md text-text-secondary tabular-nums whitespace-nowrap">
+                          {formatThaiShortDate(record.contactedAt)}
+                        </td>
+                      )}
+                      {columns.followUpAt && (
+                        <td
+                          className={`py-3 px-4 font-label text-label-md tabular-nums whitespace-nowrap ${
+                            record.followUpAt
+                              ? 'text-text-primary'
+                              : 'text-text-secondary'
+                          }`}
+                        >
+                          {formatThaiShortDate(record.followUpAt)}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile 1-col / Tablet 2-col Cards (< lg, Zero Horizontal Scroll) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:hidden gap-3">
+            {visible.map((record) => {
+              const countdown = formatDeadlineCountdown(
+                record.applicationDeadline,
+              );
+              const deadlineColor =
+                countdown?.tone === 'error'
+                  ? 'text-on-status-error-bg'
+                  : countdown?.tone === 'warning'
+                    ? 'text-on-status-warning-bg'
+                    : 'text-text-secondary';
+
+              const deadlineSummary = record.applicationDeadline
+                ? countdown && countdown.days <= 7
+                  ? `ปิดรับ ${formatThaiShortDate(record.applicationDeadline)} (${countdown.text})`
+                  : `ปิดรับ ${formatThaiShortDate(record.applicationDeadline)}`
+                : 'ไม่ระบุกำหนดส่ง';
+
+              return (
+                <article
+                  key={record.id}
+                  className="p-4 rounded-[12px] bg-surface border border-border flex flex-col gap-3 transition-colors duration-state-change hover:border-accent/50"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onOpen(record)}
+                    className="flex items-start justify-between gap-2 text-left cursor-pointer w-full"
+                  >
+                    <div className="flex flex-col min-w-0">
+                      <h2 className="font-title text-title-lg text-text-primary truncate">
+                        <Highlight
+                          text={record.companyName}
+                          query={debounced}
+                        />
+                      </h2>
+                      <p className="font-body text-body-md text-text-secondary truncate">
+                        <Highlight
+                          text={getPrimaryPosition(record)}
+                          query={debounced}
+                        />
+                      </p>
+                    </div>
+                    <StatusBadge status={record.announcementStatus} />
                   </button>
-                  {record.fullCompanyName && (
-                    <small>
-                      <Highlight
-                        text={record.fullCompanyName}
-                        query={debounced}
-                      />
-                    </small>
-                  )}
-                  <small>{record.business || 'ไม่ระบุประเภทธุรกิจ'}</small>
-                  {record.openPrograms.length > 0 && (
-                    <small>โครงการ: {record.openPrograms.join(' · ')}</small>
-                  )}
-                </td>
-                {shown.roles && (
-                  <td>
-                    <div className="tag-list">
-                      {record.techRoles.slice(0, 3).map((role) => (
-                        <span key={role}>
-                          <Highlight text={role} query={debounced} />
+
+                  {(extraFields.followUpAt || extraFields.contactedAt) && (
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 font-label text-label-sm text-text-secondary tabular-nums">
+                      {extraFields.followUpAt && (
+                        <span>
+                          ติดตาม: {formatThaiShortDate(record.followUpAt)}
                         </span>
-                      ))}
-                      {record.techRoles.length > 3 && (
-                        <span>+{record.techRoles.length - 3}</span>
+                      )}
+                      {extraFields.contactedAt && (
+                        <span>
+                          ติดต่อ: {formatThaiShortDate(record.contactedAt)}
+                        </span>
                       )}
                     </div>
-                  </td>
-                )}
-                {shown.location && (
-                  <td className="muted-cell">
-                    {record.thailandLocation || '—'}
-                  </td>
-                )}
-                <td>
-                  <StatusBadge status={record.announcementStatus} />
-                </td>
-                {shown.deadline && (
-                  <td className="date-cell">
-                    {record.applicationDeadline || '—'}
-                  </td>
-                )}
-                {shown.status && (
-                  <td>
-                    <label className="quick-status">
-                      <span className="sr-only">
-                        สถานะของคุณสำหรับ {record.companyName}
-                      </span>
-                      <select
-                        disabled={mutationsDisabled || savingId === record.id}
-                        value={record.userStatus ?? ''}
-                        onChange={(event) =>
-                          void quick(
-                            record,
-                            (event.target.value || null) as UserStatus,
-                          )
-                        }
-                      >
-                        <option value="">ยังไม่ระบุ</option>
-                        {userStatusValues.map((status) => (
-                          <option key={status}>{status}</option>
-                        ))}
-                      </select>
-                      {savingId === record.id && (
-                        <Save size={13} className="saving-icon" />
-                      )}
-                    </label>
-                  </td>
-                )}
-                {shown.followUp && (
-                  <td className="date-cell">{record.followUpAt || '—'}</td>
-                )}
-                <td>
-                  <div className="row-actions">
-                    <button
-                      className="icon-button"
-                      onClick={() => onOpen(record)}
-                      aria-label={`ดูรายละเอียด ${record.companyName}`}
-                      title="ดูรายละเอียด"
-                    >
-                      <Eye size={16} />
-                    </button>
-                    {record.applicationUrl && (
-                      <a
-                        className="icon-button"
-                        href={record.applicationUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`เปิดหน้าสมัคร ${record.companyName}`}
-                      >
-                        <ExternalLink size={16} />
-                      </a>
-                    )}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="mobile-cards">
-        {visible.map((record) => (
-          <article key={record.id} className="company-card">
-            <div className="card-top">
-              <div>
-                <button className="company-name" onClick={() => onOpen(record)}>
-                  {record.companyName}
-                </button>
-                {record.fullCompanyName && <p>{record.fullCompanyName}</p>}
-                <p>{record.thailandLocation || 'ไม่ระบุที่ตั้ง'}</p>
-              </div>
-              <StatusBadge status={record.announcementStatus} />
-            </div>
-            <div className="tag-list">
-              {record.techRoles.slice(0, 3).map((role) => (
-                <span key={role}>{role}</span>
-              ))}
-            </div>
-            <dl>
-              <div>
-                <dt>โครงการที่เปิดรับ</dt>
-                <dd>{record.openPrograms.join(', ') || '—'}</dd>
-              </div>
-              <div>
-                <dt>Deadline</dt>
-                <dd>{record.applicationDeadline || '—'}</dd>
-              </div>
-              <div>
-                <dt>Follow-up</dt>
-                <dd>{record.followUpAt || '—'}</dd>
-              </div>
-            </dl>
-            <div className="card-actions">
-              <select
-                disabled={mutationsDisabled || savingId === record.id}
-                aria-label={`สถานะของคุณสำหรับ ${record.companyName}`}
-                value={record.userStatus ?? ''}
-                onChange={(event) =>
-                  void quick(record, (event.target.value || null) as UserStatus)
-                }
-              >
-                <option value="">ยังไม่ระบุ</option>
-                {userStatusValues.map((status) => (
-                  <option key={status}>{status}</option>
-                ))}
-              </select>
-              <button
-                className="secondary-button"
-                onClick={() => onOpen(record)}
-              >
-                ดูรายละเอียด
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
-      {!visible.length && (
-        <div className="empty-state">
-          <Search size={28} />
-          <h3>ไม่พบผลลัพธ์</h3>
-          <p>ลองใช้คำค้นอื่นหรือล้างตัวกรองที่เลือกไว้</p>
-          <button
-            className="secondary-button"
-            onClick={() => {
-              setQuery('');
-              setFilters(initialFilters);
-            }}
-          >
-            ล้างทั้งหมด
-          </button>
-        </div>
-      )}
-      <footer className="pagination">
-        <p>
-          หน้า {safePage} จาก {pages}
-        </p>
-        <label>
-          แสดง{' '}
-          <select
-            value={pageSize}
-            onChange={(event) => {
-              setPageSize(Number(event.target.value));
-              setPage(1);
-            }}
-          >
-            <option value="15">15</option>
-            <option value="30">30</option>
-            <option value="50">50</option>
-            <option value={Math.max(records.length, 1)}>ทั้งหมด</option>
-          </select>
-        </label>
-        <div>
-          <button
-            className="icon-button"
-            disabled={safePage === 1}
-            onClick={() => setPage((value) => Math.max(1, value - 1))}
-            aria-label="หน้าก่อนหน้า"
-          >
-            <ChevronLeft />
-          </button>
-          <button
-            className="icon-button"
-            disabled={safePage === pages}
-            onClick={() => setPage((value) => Math.min(pages, value + 1))}
-            aria-label="หน้าถัดไป"
-          >
-            <ChevronRight />
-          </button>
-        </div>
-      </footer>
-    </section>
-  );
-}
+                  )}
 
-function Sortable({
-  label,
-  active,
-  direction,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  direction: SortDirection;
-  onClick: () => void;
-}) {
-  return (
-    <th
-      scope="col"
-      aria-sort={
-        active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'
-      }
-    >
-      <button onClick={onClick}>
-        {label}
-        <span aria-hidden="true">
-          {active ? (direction === 'asc' ? ' ↑' : ' ↓') : ' ↕'}
-        </span>
-      </button>
-    </th>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+                    <span
+                      className={`font-label text-label-md tabular-nums ${deadlineColor}`}
+                    >
+                      {deadlineSummary}
+                    </span>
+                    <InlineStatusDropdown
+                      companyName={record.companyName}
+                      value={record.userStatus}
+                      disabled={mutationsDisabled}
+                      saving={savingId === record.id}
+                      size="card"
+                      onChange={(next) => void quick(record, next)}
+                    />
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+
+          {/* Pagination when > 1 page */}
+          {pages > 1 && (
+            <footer className="flex items-center justify-between gap-3 pt-1">
+              <p className="font-label text-label-md text-text-secondary tabular-nums">
+                แสดง {(safePage - 1) * pageSize + 1}–
+                {Math.min(safePage * pageSize, filtered.length)} จาก{' '}
+                {filtered.length} บริษัท
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage === 1}
+                  onClick={() => setPage((value) => Math.max(1, value - 1))}
+                  aria-label="หน้าก่อนหน้า"
+                  className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-border bg-surface text-text-primary hover:bg-surface-subtle disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <Icon name="chevron_left" size={20} />
+                </button>
+                <span className="font-label text-label-md text-text-secondary tabular-nums px-2">
+                  {safePage} / {pages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage === pages}
+                  onClick={() =>
+                    setPage((value) => Math.min(pages, value + 1))
+                  }
+                  aria-label="หน้าถัดไป"
+                  className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-border bg-surface text-text-primary hover:bg-surface-subtle disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <Icon name="chevron_right" size={20} />
+                </button>
+              </div>
+            </footer>
+          )}
+        </>
+      )}
+
+      <MobileFilterSheet
+        open={mobileFiltersOpen}
+        onClose={() => setMobileFiltersOpen(false)}
+        filters={filters}
+        onFilters={(next) => {
+          setFilters(next);
+          setPage(1);
+        }}
+        sortKey={sortKey}
+        onSortKey={(next) => {
+          setSortKey(next);
+          setPage(1);
+        }}
+        roleOptions={options.techRoles}
+        extraFields={extraFields}
+        onExtraFields={setExtraFields}
+        resultCount={filtered.length}
+        onClearAll={resetAll}
+      />
+    </div>
   );
 }
 
@@ -475,13 +522,13 @@ function Highlight({ text, query }: { text: string; query: string }) {
     .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   if (!tokens.length) return text;
   const matcher = new RegExp(`(${tokens.join('|')})`, 'gi');
-  return text
-    .split(matcher)
-    .map((part, index) =>
-      tokens.some((token) => new RegExp(`^${token}$`, 'i').test(part)) ? (
-        <mark key={`${part}-${index}`}>{part}</mark>
-      ) : (
-        part
-      ),
-    );
+  return text.split(matcher).map((part, index) =>
+    tokens.some((token) => new RegExp(`^${token}$`, 'i').test(part)) ? (
+      <mark key={`${part}-${index}`} className="stitch-highlight">
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  );
 }

@@ -1,7 +1,10 @@
 import type { ApiError, ApiSuccess } from "@/types/api";
 import type { CompanyInput, CompanyRecord, WorkbookSnapshot } from "@/types/company";
 
-export type CompaniesData = Pick<WorkbookSnapshot, "records" | "total" | "syncStatus" | "errorMessage">;
+export type CompaniesData = Pick<WorkbookSnapshot, "records" | "total" | "syncStatus" | "errorMessage"> & {
+  sourceFileName?: string;
+  lastBackupAt?: string | null;
+};
 export type CompaniesResponse = ApiSuccess<CompaniesData>;
 
 export class ClientApiError extends Error {

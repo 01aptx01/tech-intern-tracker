@@ -1,7 +1,7 @@
 export function cleanText(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   if (typeof value === "string") {
-    const normalized = value.normalize("NFKC").trim();
+    const normalized = value.normalize("NFKC").replaceAll("\u0E4D\u0E32", "\u0E33").trim();
     return normalized || null;
   }
   if (typeof value === "number" || typeof value === "boolean") return String(value);

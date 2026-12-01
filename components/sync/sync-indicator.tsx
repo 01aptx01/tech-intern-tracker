@@ -1,10 +1,6 @@
 'use client';
-import {
-  AlertCircle,
-  CheckCircle2,
-  LoaderCircle,
-  LockKeyhole,
-} from 'lucide-react';
+
+import { Icon } from '@/components/ui/icon';
 import { useHydrated } from '@/hooks/use-hydrated';
 import type { WorkbookSnapshot } from '@/types/company';
 
@@ -24,17 +20,32 @@ export function SyncIndicator({
   const hydrated = useHydrated();
   const value =
     status === 'error'
-      ? { icon: AlertCircle, label: 'ซิงก์มีปัญหา', className: 'sync-error' }
+      ? {
+          icon: 'error',
+          label: 'ซิงก์มีปัญหา',
+          className: 'bg-status-error-bg text-on-status-error-bg border-danger/30',
+        }
       : status === 'locked'
-        ? { icon: LockKeyhole, label: 'Excel ถูกล็อก', className: 'sync-warn' }
+        ? {
+            icon: 'lock',
+            label: 'Excel ถูกล็อก',
+            className:
+              'bg-status-warning-bg text-on-status-warning-bg border-on-status-warning-bg/30',
+          }
         : status === 'reading' || status === 'writing'
           ? {
-              icon: LoaderCircle,
+              icon: 'sync',
               label: 'กำลังตรวจ Excel',
-              className: 'sync-warn',
+              className:
+                'bg-status-warning-bg text-on-status-warning-bg border-on-status-warning-bg/30',
             }
-          : { icon: CheckCircle2, label: 'ซิงก์อัตโนมัติ', className: 'sync-ok' };
-  const Icon = value.icon;
+          : {
+              icon: 'check_circle',
+              label: 'ซิงก์อัตโนมัติ',
+              className:
+                'bg-status-success-bg text-on-status-success-bg border-on-status-success-bg/30',
+            };
+
   const checkedTime = hydrated
     ? new Date(lastCheckedAt).toLocaleTimeString('th-TH', {
         hour: '2-digit',
@@ -42,34 +53,31 @@ export function SyncIndicator({
         timeZone: 'Asia/Bangkok',
       })
     : null;
+
   const fileTime = new Date(fileModifiedAt).toLocaleString('th-TH', {
     dateStyle: 'medium',
     timeStyle: 'short',
     timeZone: 'Asia/Bangkok',
   });
+
   return (
     <button
       type="button"
-      className={`sync-pill ${value.className}`}
+      className={`min-h-11 px-3 inline-flex items-center gap-2 rounded-full border font-label text-label-sm transition-colors duration-state-change cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ${value.className}`}
       onClick={onSync}
       disabled={status === 'reading' || status === 'writing'}
       aria-label={`ซิงก์ข้อมูลตอนนี้: ${value.label}`}
       title={`คลิกเพื่อตรวจตอนนี้ · ไฟล์ Excel แก้ไขล่าสุด ${fileTime}`}
     >
       <Icon
+        name={value.icon}
+        size={16}
         className={
           status === 'reading' || status === 'writing' ? 'spin' : undefined
         }
-        size={15}
-        aria-hidden="true"
       />
-      <span className="sync-label-full" aria-live="polite">
-        {value.label}
-      </span>
-      <span className="sync-label-short" aria-hidden="true">
-        ซิงก์
-      </span>
-      <span className="sync-time">
+      <span aria-live="polite">{value.label}</span>
+      <span className="opacity-80 tabular-nums">
         {checkedTime ? `ตรวจ ${checkedTime}` : 'ตรวจล่าสุด'}
       </span>
     </button>

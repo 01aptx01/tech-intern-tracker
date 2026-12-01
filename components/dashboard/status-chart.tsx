@@ -1,29 +1,10 @@
 'use client';
-import {
-  Pie,
-  PieChart,
-  ResponsiveContainer,
-  Tooltip,
-  Bar,
-  BarChart,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import type { ReactNode } from 'react';
-import { announcementStatuses, type CompanyRecord } from '@/types/company';
-import { roleCategoryCounts } from '@/lib/companies/analytics';
 
-const colors = [
-  'var(--chart-success)',
-  'var(--chart-info)',
-  'var(--chart-warning)',
-  'var(--chart-danger)',
-  'var(--chart-neutral)',
-];
-const chartInitialDimensions = {
-  status: { width: 280, height: 220 },
-  roles: { width: 440, height: 260 },
-} as const;
+import type { ReactNode } from 'react';
+import { Card } from '@/components/ui/card';
+import { roleCategoryCounts } from '@/lib/companies/analytics';
+import { announcementStatuses, type AnnouncementStatus, type CompanyRecord } from '@/types/company';
+
 type ChartTooltipProps = {
   active?: boolean;
   label?: ReactNode;
@@ -47,133 +28,199 @@ export function ChartTooltip({ active, label, payload }: ChartTooltipProps) {
   );
 }
 
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * 14; // ~87.9646
+
+interface StatusSlice {
+  status: AnnouncementStatus;
+  label: string;
+  count: number;
+  strokeClass: string;
+  dotClass: string;
+}
+
+const STATUS_VISUALS: Record<
+  AnnouncementStatus,
+  { label: string; strokeClass: string; dotClass: string }
+> = {
+  เปิดรับ: {
+    label: 'เปิดรับ',
+    strokeClass: 'text-accent',
+    dotClass: 'bg-accent',
+  },
+  Rolling: {
+    label: 'Rolling',
+    strokeClass: 'text-on-status-info-bg',
+    dotClass: 'bg-on-status-info-bg',
+  },
+  ยังไม่เปิดรอบ: {
+    label: 'ยังไม่เปิดรอบ',
+    strokeClass: 'text-on-status-warning-bg',
+    dotClass: 'bg-on-status-warning-bg',
+  },
+  ปิดรับแล้ว: {
+    label: 'ปิดรับแล้ว',
+    strokeClass: 'text-text-secondary',
+    dotClass: 'bg-text-secondary',
+  },
+  ไม่พบประกาศปัจจุบัน: {
+    label: 'ไม่พบประกาศปัจจุบัน',
+    strokeClass: 'text-border',
+    dotClass: 'bg-border',
+  },
+};
+
 export function StatusCharts({ records }: { records: CompanyRecord[] }) {
-  const statuses = announcementStatuses.map((status, index) => ({
-    name: `${index + 1}. ${status}`,
+  const total = records.length;
+
+  const allSlices: StatusSlice[] = announcementStatuses.map((status) => ({
     status,
-    value: records.filter((record) => record.announcementStatus === status)
+    label: STATUS_VISUALS[status].label,
+    count: records.filter((record) => record.announcementStatus === status)
       .length,
-    fill: colors[index],
+    strokeClass: STATUS_VISUALS[status].strokeClass,
+    dotClass: STATUS_VISUALS[status].dotClass,
   }));
-  const roles = roleCategoryCounts(records);
+
+  // Show statuses that have records, or default core statuses when empty
+  const activeSlices = allSlices.filter((slice) => slice.count > 0);
+  const legendSlices =
+    activeSlices.length > 0 ? activeSlices : allSlices.slice(0, 3);
+
+  const donutSegments = activeSlices.reduce<
+    Array<StatusSlice & { length: number; offset: number }>
+  >((acc, slice) => {
+    const prevTotal = acc.reduce((sum, item) => sum + item.length, 0);
+    const length = total > 0 ? (slice.count / total) * DONUT_CIRCUMFERENCE : 0;
+    acc.push({ ...slice, length, offset: -prevTotal });
+    return acc;
+  }, []);
+
+  const roleCounts = roleCategoryCounts(records)
+    .slice()
+    .sort((a, b) => b.count - a.count);
+  const visibleRoles = roleCounts.filter((item) => item.count > 0);
+  const displayedRoles = (
+    visibleRoles.length > 0 ? visibleRoles : roleCounts
+  ).slice(0, 5);
+  const maxRoleCount = Math.max(...displayedRoles.map((r) => r.count), 1);
+
   return (
-    <section className="chart-grid" aria-label="กราฟภาพรวม">
-      <article className="panel chart-card">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow" lang="en">
-              ANNOUNCEMENT
-            </p>
-            <h2>สถานะประกาศ</h2>
-          </div>
-        </div>
-        <div className="chart-body">
-          <ResponsiveContainer
-            width="100%"
-            height={220}
-            initialDimension={chartInitialDimensions.status}
-          >
-            <PieChart>
-              <Pie
-                data={statuses}
-                dataKey="value"
-                nameKey="name"
-                innerRadius={55}
-                outerRadius={76}
-                paddingAngle={2}
-                isAnimationActive={false}
+    <div className="flex flex-col gap-4 lg:gap-6">
+      {/* Donut Chart: สถานะประกาศรับสมัคร */}
+      <Card as="section" padding="responsive" className="flex flex-col gap-4">
+        <h2 className="font-title text-title-lg text-text-primary">
+          สถานะประกาศรับสมัคร
+        </h2>
+        <div className="flex items-center gap-4 lg:gap-6">
+          <div className="relative w-24 h-24 lg:w-32 lg:h-32 shrink-0 flex items-center justify-center">
+            <svg
+              viewBox="0 0 36 36"
+              className="w-full h-full -rotate-90"
+              aria-label="กราฟโดนัทสถานะประกาศ"
+            >
+              <circle
+                cx="18"
+                cy="18"
+                r="14"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="4"
+                className="text-border"
               />
-              <text
-                x="50%"
-                y="46%"
-                className="chart-total-value"
-                textAnchor="middle"
-                dominantBaseline="central"
-                aria-hidden="true"
-              >
-                {records.length}
-              </text>
-              <text
-                x="50%"
-                y="58%"
-                className="chart-total-label"
-                textAnchor="middle"
-                dominantBaseline="central"
-                aria-hidden="true"
-              >
-                บริษัท
-              </text>
-              <Tooltip content={<ChartTooltip />} />
-            </PieChart>
-          </ResponsiveContainer>
-          <ol className="chart-legend">
-            {statuses.map((item, index) => (
-              <li key={item.status}>
-                <span
-                  className="chart-dot"
-                  aria-hidden="true"
-                  style={{ background: colors[index] }}
+              {donutSegments.map((seg) => (
+                <circle
+                  key={seg.status}
+                  cx="18"
+                  cy="18"
+                  r="14"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                  strokeDasharray={`${seg.length.toFixed(2)} ${DONUT_CIRCUMFERENCE.toFixed(2)}`}
+                  strokeDashoffset={seg.offset.toFixed(2)}
+                  className={seg.strokeClass}
                 />
-                <span>
-                  {index + 1}. {item.status}
+              ))}
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span className="font-headline text-title-lg text-text-primary tabular-nums">
+                {total}
+              </span>
+              <span className="hidden lg:inline font-label text-label-sm text-text-secondary">
+                บริษัท
+              </span>
+            </div>
+          </div>
+
+          <ul className="flex-1 flex flex-col gap-1.5 lg:gap-2 min-w-0">
+            {legendSlices.map((slice) => (
+              <li
+                key={slice.status}
+                className="flex items-center justify-between gap-2"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <span
+                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${slice.dotClass}`}
+                    aria-hidden="true"
+                  />
+                  <span className="font-label text-label-md text-text-primary truncate">
+                    {slice.label}
+                  </span>
+                </div>
+                <span className="font-label text-label-md text-text-secondary tabular-nums shrink-0">
+                  <span className="hidden lg:inline">{slice.count} บริษัท</span>
+                  <span className="lg:hidden">{slice.count}</span>
                 </span>
-                <b>{item.value}</b>
               </li>
             ))}
-          </ol>
+          </ul>
         </div>
         <p className="sr-only">
-          {statuses
-            .map((item) => `${item.status} ${item.value} บริษัท`)
+          {allSlices
+            .map((item) => `${item.status} ${item.count} บริษัท`)
             .join(', ')}
         </p>
-      </article>
-      <article className="panel chart-card">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow" lang="en">
-              TECH FOCUS
-            </p>
-            <h2>สายงานที่เกี่ยวข้อง</h2>
-          </div>
+      </Card>
+
+      {/* Horizontal Bar Chart: จำนวนตามสายงาน */}
+      <Card
+        as="section"
+        padding="responsive"
+        className="flex flex-col gap-3 lg:gap-4"
+      >
+        <h2 className="font-title text-title-lg text-text-primary">
+          จำนวนตามสายงาน
+        </h2>
+        <div className="flex flex-col gap-2 lg:gap-3">
+          {displayedRoles.map((item) => {
+            const pct =
+              item.count > 0
+                ? Math.max(8, Math.round((item.count / maxRoleCount) * 85))
+                : 0;
+            return (
+              <div key={item.category} className="flex flex-col gap-1">
+                <div className="flex justify-between font-label text-label-md">
+                  <span className="text-text-primary">{item.category}</span>
+                  <span className="text-text-secondary tabular-nums">
+                    {item.count}
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-surface-subtle overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-accent transition-all duration-state-change"
+                    style={{ width: `${pct}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
-        <ResponsiveContainer
-          width="100%"
-          height={260}
-          initialDimension={chartInitialDimensions.roles}
-        >
-          <BarChart
-            data={roles}
-            layout="vertical"
-            margin={{ left: 8, right: 24 }}
-          >
-            <XAxis type="number" hide />
-            <YAxis
-              type="category"
-              dataKey="category"
-              width={112}
-              tick={{ fill: 'currentColor', fontSize: 12 }}
-              axisLine={false}
-              tickLine={false}
-            />
-            <Tooltip
-              content={<ChartTooltip />}
-              cursor={{ fill: 'var(--chart-hover)' }}
-            />
-            <Bar
-              dataKey="count"
-              fill="var(--primary)"
-              radius={[0, 6, 6, 0]}
-              isAnimationActive={false}
-            />
-          </BarChart>
-        </ResponsiveContainer>
         <p className="sr-only">
-          {roles
+          {displayedRoles
             .map((item) => `${item.category} ${item.count} บริษัท`)
             .join(', ')}
         </p>
-      </article>
-    </section>
+      </Card>
+    </div>
   );
 }
