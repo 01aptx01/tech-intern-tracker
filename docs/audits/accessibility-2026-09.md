@@ -1,5 +1,7 @@
 # WCAG 2.2 Level A and AA Accessibility Audit
 
+> Historical audit for the commits and dates listed below. Its findings and test counts describe that version and do not establish the current application’s accessibility status.
+
 ## Executive conclusion
 
 **Original audit result at commit `01f16ebc`: Does not conform to WCAG 2.2 Level AA within the audited scope.** The remediated interface was re-audited on 4 September 2026 at current `main` commit `adae02f`.
