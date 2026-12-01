@@ -2,6 +2,7 @@
 
 import { CompareView } from '@/components/companies/compare-view';
 import { FollowUpPanel } from './follow-up-panel';
+import { MilestonePanel } from './milestone-panel';
 import { CompanyDirectory } from '@/components/companies/company-directory';
 import { CompanyForm } from '@/components/companies/company-form';
 import { AppSidebar } from '@/components/layout/app-sidebar';
@@ -44,7 +45,10 @@ export function DashboardShell({
     response,
     records,
     syncStatus,
+    sourceErrorMessage,
     sourceFileName,
+    sourceType,
+    sourceUrl,
     lastBackupAt,
     effectiveSyncStatus,
     lastCheckedAt,
@@ -102,9 +106,9 @@ export function DashboardShell({
                 />
                 <span className="font-label text-label-md text-on-status-error-bg">
                   <strong>ใช้ข้อมูลล่าสุดที่อ่านสำเร็จ</strong>
-                  {response.data.errorMessage
-                    ? ` · ${response.data.errorMessage}`
-                    : ' · Excel รุ่นล่าสุดอ่านไม่สำเร็จ'}
+                  {sourceErrorMessage
+                    ? ` · ${sourceErrorMessage}`
+                    : ' · แหล่งข้อมูลรุ่นล่าสุดอ่านไม่สำเร็จ'}
                 </span>
               </div>
               <Button
@@ -154,6 +158,7 @@ export function DashboardShell({
               <div className="flex flex-col gap-6 lg:gap-8">
                 <KpiGrid records={records} />
                 <FollowUpPanel records={records} onOpen={openEdit} />
+                <MilestonePanel records={records} onOpen={openEdit} />
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                   <div className="lg:col-span-7">
@@ -214,11 +219,13 @@ export function DashboardShell({
           {activeTab === 'settings' && (
             <ExcelSettingsView
               sourceFileName={sourceFileName}
+              sourceType={sourceType}
+              sourceUrl={sourceUrl}
               lastSyncedAt={lastCheckedAt}
               lastBackupAt={lastBackupAt}
               syncStatus={effectiveSyncStatus}
               locked={locked}
-              errorMessage={response.data.errorMessage}
+              errorMessage={sourceErrorMessage}
               busy={busy}
               syncing={companies.isFetching}
               conflict={conflict}

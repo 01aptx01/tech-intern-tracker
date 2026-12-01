@@ -54,13 +54,17 @@ export function useDashboard(
     [],
   );
 
-  useExcelEvents(notify);
-
   const response = companies.data;
   const records = response.data.records;
   const version = response.meta.version;
-  const syncStatus = response.data.syncStatus;
+  const syncStatus = companies.isError ? 'error' : response.data.syncStatus;
+  const sourceErrorMessage =
+    response.data.errorMessage ??
+    (companies.error instanceof Error ? companies.error.message : undefined);
   const sourceFileName = response.data.sourceFileName ?? 'internships.xlsx';
+  const sourceType = response.data.sourceType ?? 'excel';
+  const sourceUrl = response.data.sourceUrl;
+  useExcelEvents(notify, sourceType);
   const lastBackupAt = response.data.lastBackupAt ?? null;
 
   const updateCache = (next: {
@@ -73,7 +77,9 @@ export function useDashboard(
         total: next.data.total,
         syncStatus: 'synced',
         sourceFileName: prev?.data.sourceFileName ?? sourceFileName,
-        lastBackupAt: new Date().toISOString(),
+        sourceType: prev?.data.sourceType ?? sourceType,
+        sourceUrl: prev?.data.sourceUrl ?? sourceUrl,
+        lastBackupAt: sourceType === 'excel' ? new Date().toISOString() : null,
       },
       meta: next.meta,
     }));
@@ -137,7 +143,11 @@ export function useDashboard(
       setEditorRecord(undefined);
       setLocked(false);
       setConflict(null);
-      notify('บันทึกลง Excel แล้ว');
+      notify(
+        sourceType === 'google'
+          ? 'บันทึกลง Google Sheets แล้ว'
+          : 'บันทึกลง Excel แล้ว',
+      );
     } catch (error) {
       await handleError(error, input, editorRecord);
     } finally {
@@ -157,7 +167,11 @@ export function useDashboard(
       );
       updateCache(next);
       setEditorRecord(undefined);
-      notify('ลบรายการและบันทึก backup แล้ว');
+      notify(
+        sourceType === 'google'
+          ? 'ลบรายการจาก Google Sheets แล้ว'
+          : 'ลบรายการและบันทึก backup แล้ว',
+      );
     } catch (error) {
       await handleError(error, recordToInput(editorRecord), editorRecord);
     } finally {
@@ -190,13 +204,17 @@ export function useDashboard(
     }
     if (result.data?.data.syncStatus === 'error') {
       const message =
-        result.data.data.errorMessage ?? 'ไม่สามารถอ่านไฟล์ Excel รุ่นล่าสุดได้';
+        result.data.data.errorMessage ?? 'ไม่สามารถอ่านแหล่งข้อมูลล่าสุดได้';
       setServerError(message);
       notify(message, 'error');
       return;
     }
     setLocked(false);
-    notify('ตรวจและซิงก์ข้อมูลจาก Excel ล่าสุดแล้ว');
+    notify(
+      sourceType === 'google'
+        ? 'ซิงก์ข้อมูลจาก Google Sheets ล่าสุดแล้ว'
+        : 'ตรวจและซิงก์ข้อมูลจาก Excel ล่าสุดแล้ว',
+    );
   };
 
   const retry = () => {
@@ -220,7 +238,11 @@ export function useDashboard(
       setConflict(null);
       setShowConflictDialog(false);
       setEditorRecord(undefined);
-      notify('บันทึกค่าที่เลือกและซิงก์ลง Excel แล้ว');
+      notify(
+        sourceType === 'google'
+          ? 'บันทึกค่าที่เลือกลง Google Sheets แล้ว'
+          : 'บันทึกค่าที่เลือกและซิงก์ลง Excel แล้ว',
+      );
     } catch (error) {
       await handleError(error, merged, conflict.latestRecord);
     } finally {
@@ -252,7 +274,10 @@ export function useDashboard(
     response,
     records,
     syncStatus,
+    sourceErrorMessage,
     sourceFileName,
+    sourceType,
+    sourceUrl,
     lastBackupAt,
     effectiveSyncStatus,
     lastCheckedAt,

@@ -2,8 +2,20 @@ import type ExcelJS from 'exceljs';
 import { AppError } from '@/lib/api/errors';
 import { allHeaders, HEADER_ROW, RECORD_ID_COLUMN } from './constants';
 
-export const normalizeHeader = (value: unknown) =>
-  typeof value === 'string' ? value.normalize('NFKC').trim() : '';
+export const normalizeHeader = (value: unknown) => {
+  const text =
+    typeof value === 'string'
+      ? value
+      : value &&
+          typeof value === 'object' &&
+          'richText' in value &&
+          Array.isArray(value.richText)
+        ? value.richText
+            .map((part: { text?: string }) => part.text ?? '')
+            .join('')
+        : '';
+  return text.normalize('NFKC').trim();
+};
 
 export function validateAndMapHeaders(worksheet: ExcelJS.Worksheet) {
   const seen = new Set<string>();

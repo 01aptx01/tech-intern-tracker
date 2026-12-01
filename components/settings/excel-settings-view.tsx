@@ -30,6 +30,8 @@ export interface ConflictState {
 
 export interface ExcelSettingsViewProps {
   sourceFileName: string;
+  sourceType: 'excel' | 'google';
+  sourceUrl?: string;
   lastSyncedAt: string;
   lastBackupAt: string | null;
   syncStatus: WorkbookSnapshot['syncStatus'];
@@ -63,6 +65,13 @@ const FIELD_LABELS: Record<keyof CompanyInput, string> = {
   contactedAt: 'วันที่ติดต่อ',
   followUpAt: 'วันที่ติดตาม',
   personalNotes: 'หมายเหตุ',
+  appliedAt: 'วันที่ส่งใบสมัคร',
+  interviewAt: 'วันที่สัมภาษณ์',
+  interviewResult: 'ผลสัมภาษณ์',
+  interviewDetails: 'รายละเอียดสัมภาษณ์',
+  offerDeadline: 'วันหมดเขตตอบรับ',
+  nextAction: 'งานถัดไป',
+
   thailandLocation: 'ที่ตั้ง',
   workMode: 'รูปแบบทำงาน',
   fullCompanyName: 'ชื่อเต็ม',
@@ -94,6 +103,9 @@ const DATE_KEYS = new Set<keyof CompanyInput>([
   'applicationDeadline',
   'contactedAt',
   'followUpAt',
+  'appliedAt',
+  'interviewAt',
+  'offerDeadline',
   'verifiedAt',
 ]);
 
@@ -144,6 +156,8 @@ const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
 
 export function ExcelSettingsView({
   sourceFileName,
+  sourceType,
+  sourceUrl,
   lastSyncedAt,
   lastBackupAt,
   syncStatus,
@@ -160,6 +174,35 @@ export function ExcelSettingsView({
   const { preference, setPreference } = useTheme();
   const hydrated = useHydrated();
   const [showFileInfo, setShowFileInfo] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const [sourceError, setSourceError] = useState('');
+  const switchSource = async (source: 'excel' | 'google') => {
+    if (source === sourceType) return;
+    setSwitching(true);
+    setSourceError('');
+    try {
+      const response = await fetch('/api/source', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'tech-intern-tracker',
+        },
+        body: JSON.stringify({ source }),
+      });
+      if (!response.ok) {
+        const body = (await response.json()) as {
+          error?: { message?: string };
+        };
+        throw new Error(body.error?.message || 'เปลี่ยนแหล่งข้อมูลไม่สำเร็จ');
+      }
+      window.location.reload();
+    } catch (error) {
+      setSourceError(
+        error instanceof Error ? error.message : 'เปลี่ยนแหล่งข้อมูลไม่สำเร็จ',
+      );
+      setSwitching(false);
+    }
+  };
   const [choices, setChoices] = useState<Record<string, 'app' | 'excel'>>({});
 
   const diffFields = conflict ? computeDiffFields(conflict) : [];
@@ -192,10 +235,10 @@ export function ExcelSettingsView({
       {/* Page Header */}
       <header className="flex flex-col gap-1">
         <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-text-primary">
-          Excel และการตั้งค่า
+          ข้อมูลและการตั้งค่า
         </h1>
         <p className="hidden lg:block font-body text-body-md text-text-secondary">
-          จัดการไฟล์ Excel ในเครื่อง การสำรองข้อมูลอัตโนมัติ และธีมของแอป
+          เลือกแหล่งข้อมูล ซิงก์ข้อมูล และตั้งค่าธีม
         </p>
       </header>
 
@@ -213,9 +256,7 @@ export function ExcelSettingsView({
             />
             <div className="flex flex-col">
               <span className="font-label text-label-lg text-on-status-error-bg">
-                {locked
-                  ? 'ยังเขียนการเปลี่ยนแปลงลง Excel ไม่สำเร็จ'
-                  : 'ไม่สามารถอ่านข้อมูลจากไฟล์ Excel รุ่นล่าสุดได้'}
+                {locked ? 'ยังเขียนการเปลี่ยนแปลงไม่สำเร็จ' : 'ไม่สามารถอ่านข้อมูลล่าสุดได้'}
               </span>
               <span className="font-label text-label-sm lg:text-label-md text-on-status-error-bg/80">
                 {locked
@@ -238,156 +279,227 @@ export function ExcelSettingsView({
         </div>
       )}
 
-      {/* Excel Sync & Backup Card */}
-      <Card
-        as="section"
-        padding="responsive"
-        className="flex flex-col gap-3 lg:gap-6"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <h2 className="font-title text-title-lg text-text-primary">
-              <span className="hidden lg:inline">การเชื่อมต่อไฟล์ Excel</span>
-              <span className="lg:hidden">ไฟล์ Excel ในเครื่อง</span>
-            </h2>
-            <p className="hidden lg:block font-body text-body-md text-text-secondary">
-              ระบบจะสำรองไฟล์ก่อนบันทึกทุกครั้งเพื่อป้องกันข้อมูลสูญหาย
-            </p>
-          </div>
-          <div className="hidden lg:block">
-            {conflict ? (
-              <Badge tone="warning">พบข้อมูลแก้ไขชนกัน 1 รายการ</Badge>
-            ) : syncStatus === 'error' ? (
-              <Badge tone="error">ซิงก์มีปัญหา</Badge>
-            ) : locked ? (
-              <Badge tone="error">ไฟล์ถูกล็อก</Badge>
-            ) : (
-              <Badge tone="success">ซิงก์ปกติ</Badge>
+      <Card as="section" padding="responsive" className="flex flex-col gap-3">
+        <h2 className="font-title text-title-lg">แหล่งข้อมูล</h2>
+        <p className="text-text-secondary text-sm">
+          เลือกแหล่งข้อมูลที่ตั้งค่าแล้ว แต่ละแหล่งเก็บข้อมูลแยกกัน การสลับไม่ย้ายหรือรวมข้อมูล
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant={sourceType === 'excel' ? 'primary' : 'secondary'}
+            disabled={switching || busy}
+            onClick={() => void switchSource('excel')}
+          >
+            Excel ในเครื่อง{sourceType === 'excel' ? ' · ใช้อยู่' : ''}
+          </Button>
+          <Button
+            variant={sourceType === 'google' ? 'primary' : 'secondary'}
+            disabled={switching || busy}
+            onClick={() => void switchSource('google')}
+          >
+            Google Sheets{sourceType === 'google' ? ' · ใช้อยู่' : ''}
+          </Button>
+        </div>
+        {sourceError && (
+          <p role="alert" className="text-danger">
+            {sourceError}
+          </p>
+        )}
+        {switching && <p>กำลังตรวจและเปลี่ยนแหล่งข้อมูล...</p>}
+      </Card>
+      {sourceType === 'google' ? (
+        <Card as="section" padding="responsive" className="flex flex-col gap-3">
+          <h2 className="font-title text-title-lg">
+            Google Sheets · {sourceFileName}
+          </h2>
+          <p className="text-text-secondary text-sm">
+            ซิงก์ขณะเปิดเว็บทุก 30 วินาที และตรวจข้อมูลก่อนบันทึก Google Sheets
+            รองรับการแก้ร่วมกัน แต่การแก้ในช่วงเวลาเดียวกันอาจเขียนทับกันได้
+            ควรหลีกเลี่ยงการแก้เซลล์เดียวกันพร้อมกัน
+          </p>
+          <p className="text-text-secondary text-sm">
+            ใช้ประวัติเวอร์ชันของ Google Sheets สำหรับกู้คืน แอปไม่ได้สำรองชีต Google
+            ไว้ในเครื่องโดยอัตโนมัติ
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="primary" disabled={syncing} onClick={onSync}>
+              ซิงก์ตอนนี้
+            </Button>
+            {sourceUrl && (
+              <a
+                href={sourceUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center min-h-11 px-4 rounded-[8px] border border-border text-accent"
+              >
+                เปิด Google Sheets
+              </a>
             )}
           </div>
-        </div>
-
-        {/* Desktop 4-col Metadata Grid */}
-        <div className="hidden lg:grid grid-cols-4 gap-4 p-4 rounded-[8px] bg-canvas border border-border">
-          <div className="flex flex-col gap-1 min-w-0">
-            <span className="font-label text-label-sm text-text-secondary">
-              ไฟล์ในเครื่อง
-            </span>
-            <span
-              className="font-label text-label-lg text-text-primary truncate"
-              title={sourceFileName}
-            >
-              {sourceFileName}
-            </span>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-text-secondary">
-              ซิงก์ล่าสุด
-            </span>
-            <span className="font-label text-label-lg text-text-primary tabular-nums">
-              {syncDateTime}
-            </span>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-text-secondary">
-              สถานะการสำรองไฟล์
-            </span>
-            <span className="font-label text-label-lg text-on-status-success-bg">
-              {lastBackupAt ? 'สำรองก่อนบันทึกแล้ว' : 'พร้อมสำรองอัตโนมัติ'}
-            </span>
-          </div>
-          <div className="flex flex-col gap-1">
-            <span className="font-label text-label-sm text-text-secondary">
-              เวลาสำรองล่าสุด
-            </span>
-            <span className="font-label text-label-lg text-text-primary tabular-nums">
-              {backupDateTime}
-            </span>
-          </div>
-        </div>
-
-        {/* Mobile Key-Value Box */}
-        <div className="flex lg:hidden flex-col gap-2 p-3 rounded-[8px] bg-canvas border border-border">
-          <div className="flex justify-between gap-2 font-label text-label-md">
-            <span className="text-text-secondary shrink-0">ไฟล์</span>
-            <span className="text-text-primary truncate">{sourceFileName}</span>
-          </div>
-          <div className="flex justify-between gap-2 font-label text-label-md">
-            <span className="text-text-secondary">ซิงก์ล่าสุด</span>
-            <span className="text-text-primary tabular-nums">
-              {syncTimeShort}
-            </span>
-          </div>
-          <div className="flex justify-between gap-2 font-label text-label-md">
-            <span className="text-text-secondary">สำรองก่อนบันทึก</span>
-            <span className="text-on-status-success-bg tabular-nums">
-              {backupTimeShort ? `พร้อมใช้งาน (${backupTimeShort})` : 'พร้อมใช้งาน'}
-            </span>
-          </div>
-        </div>
-
-        {/* Actions */}
-        <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-2">
-          <Button
-            variant="primary"
-            size="md"
-            disabled={syncing}
-            onClick={onSync}
-            className="w-full lg:w-auto"
+        </Card>
+      ) : (
+        <>
+          {/* Excel Sync & Backup Card */}
+          <Card
+            as="section"
+            padding="responsive"
+            className="flex flex-col gap-3 lg:gap-6"
           >
-            <Icon name="sync" size={18} className="hidden lg:inline-block" />
-            <span>{syncing ? 'กำลังซิงก์...' : 'ซิงก์ตอนนี้'}</span>
-          </Button>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex flex-col gap-1">
+                <h2 className="font-title text-title-lg text-text-primary">
+                  <span className="hidden lg:inline">การเชื่อมต่อไฟล์ Excel</span>
+                  <span className="lg:hidden">ไฟล์ Excel ในเครื่อง</span>
+                </h2>
+                <p className="hidden lg:block font-body text-body-md text-text-secondary">
+                  ระบบจะสำรองไฟล์ก่อนบันทึกทุกครั้งเพื่อป้องกันข้อมูลสูญหาย
+                </p>
+              </div>
+              <div className="hidden lg:block">
+                {conflict ? (
+                  <Badge tone="warning">พบข้อมูลแก้ไขชนกัน 1 รายการ</Badge>
+                ) : syncStatus === 'error' ? (
+                  <Badge tone="error">ซิงก์มีปัญหา</Badge>
+                ) : locked ? (
+                  <Badge tone="error">ไฟล์ถูกล็อก</Badge>
+                ) : (
+                  <Badge tone="success">ซิงก์ปกติ</Badge>
+                )}
+              </div>
+            </div>
 
-          <div className="grid grid-cols-2 lg:flex gap-2">
-            <Button
-              variant="secondary"
-              size="md"
-              onClick={() => setShowFileInfo((prev) => !prev)}
-              className="w-full lg:w-auto text-label-md lg:text-label-lg"
-            >
-              <Icon
-                name="folder_open"
-                size={18}
-                className="hidden lg:inline-block"
-              />
-              <span>เลือกไฟล์</span>
-            </Button>
+            {/* Desktop 4-col Metadata Grid */}
+            <div className="hidden lg:grid grid-cols-4 gap-4 p-4 rounded-[8px] bg-canvas border border-border">
+              <div className="flex flex-col gap-1 min-w-0">
+                <span className="font-label text-label-sm text-text-secondary">
+                  ไฟล์ในเครื่อง
+                </span>
+                <span
+                  className="font-label text-label-lg text-text-primary truncate"
+                  title={sourceFileName}
+                >
+                  {sourceFileName}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-text-secondary">
+                  ซิงก์ล่าสุด
+                </span>
+                <span className="font-label text-label-lg text-text-primary tabular-nums">
+                  {syncDateTime}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-text-secondary">
+                  สถานะการสำรองไฟล์
+                </span>
+                <span className="font-label text-label-lg text-on-status-success-bg">
+                  {lastBackupAt ? 'สำรองก่อนบันทึกแล้ว' : 'พร้อมสำรองอัตโนมัติ'}
+                </span>
+              </div>
+              <div className="flex flex-col gap-1">
+                <span className="font-label text-label-sm text-text-secondary">
+                  เวลาสำรองล่าสุด
+                </span>
+                <span className="font-label text-label-lg text-text-primary tabular-nums">
+                  {backupDateTime}
+                </span>
+              </div>
+            </div>
 
-            <a
-              href="/api/excel"
-              download
-              className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-[8px] border border-border bg-surface text-text-primary hover:bg-surface-subtle font-label text-label-md lg:text-label-lg transition-colors duration-state-change"
-            >
-              <Icon
-                name="download"
-                size={18}
-                className="hidden lg:inline-block"
-              />
-              <span>ดาวน์โหลด Excel</span>
-            </a>
-          </div>
-        </div>
+            {/* Mobile Key-Value Box */}
+            <div className="flex lg:hidden flex-col gap-2 p-3 rounded-[8px] bg-canvas border border-border">
+              <div className="flex justify-between gap-2 font-label text-label-md">
+                <span className="text-text-secondary shrink-0">ไฟล์</span>
+                <span className="text-text-primary truncate">
+                  {sourceFileName}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2 font-label text-label-md">
+                <span className="text-text-secondary">ซิงก์ล่าสุด</span>
+                <span className="text-text-primary tabular-nums">
+                  {syncTimeShort}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2 font-label text-label-md">
+                <span className="text-text-secondary">สำรองก่อนบันทึก</span>
+                <span className="text-on-status-success-bg tabular-nums">
+                  {backupTimeShort
+                    ? `พร้อมใช้งาน (${backupTimeShort})`
+                    : 'พร้อมใช้งาน'}
+                </span>
+              </div>
+            </div>
 
-        {showFileInfo && (
-          <div className="p-3 rounded-[8px] bg-canvas border border-border flex flex-col gap-1 font-label text-label-sm text-text-secondary">
-            <span className="text-text-primary font-label text-label-md">
-              การเปลี่ยนตำแหน่งไฟล์ Excel ในเครื่อง
-            </span>
-            <span>
-              แอปนี้เชื่อมต่อกับไฟล์ในเครื่องผ่านตัวแปรสภาพแวดล้อม{' '}
-              <code className="px-1 py-0.5 rounded bg-surface-subtle text-text-primary">
-                EXCEL_FILE_PATH
-              </code>{' '}
-              ในไฟล์{' '}
-              <code className="px-1 py-0.5 rounded bg-surface-subtle text-text-primary">
-                .env.local
-              </code>{' '}
-              หากต้องการเปลี่ยนไฟล์ ให้แก้ไข path แล้วรีสตาร์ทเซิร์ฟเวอร์ จากนั้นกด “ซิงก์ตอนนี้”
-            </span>
-          </div>
-        )}
-      </Card>
+            {/* Actions */}
+            <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-2">
+              <Button
+                variant="primary"
+                size="md"
+                disabled={syncing}
+                onClick={onSync}
+                className="w-full lg:w-auto"
+              >
+                <Icon
+                  name="sync"
+                  size={18}
+                  className="hidden lg:inline-block"
+                />
+                <span>{syncing ? 'กำลังซิงก์...' : 'ซิงก์ตอนนี้'}</span>
+              </Button>
+
+              <div className="grid grid-cols-2 lg:flex gap-2">
+                <Button
+                  variant="secondary"
+                  size="md"
+                  onClick={() => setShowFileInfo((prev) => !prev)}
+                  className="w-full lg:w-auto text-label-md lg:text-label-lg"
+                >
+                  <Icon
+                    name="folder_open"
+                    size={18}
+                    className="hidden lg:inline-block"
+                  />
+                  <span>เลือกไฟล์</span>
+                </Button>
+
+                <a
+                  href="/api/excel"
+                  download
+                  className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-[8px] border border-border bg-surface text-text-primary hover:bg-surface-subtle font-label text-label-md lg:text-label-lg transition-colors duration-state-change"
+                >
+                  <Icon
+                    name="download"
+                    size={18}
+                    className="hidden lg:inline-block"
+                  />
+                  <span>ดาวน์โหลด Excel</span>
+                </a>
+              </div>
+            </div>
+
+            {showFileInfo && (
+              <div className="p-3 rounded-[8px] bg-canvas border border-border flex flex-col gap-1 font-label text-label-sm text-text-secondary">
+                <span className="text-text-primary font-label text-label-md">
+                  การเปลี่ยนตำแหน่งไฟล์ Excel ในเครื่อง
+                </span>
+                <span>
+                  แอปนี้เชื่อมต่อกับไฟล์ในเครื่องผ่านตัวแปรสภาพแวดล้อม{' '}
+                  <code className="px-1 py-0.5 rounded bg-surface-subtle text-text-primary">
+                    EXCEL_FILE_PATH
+                  </code>{' '}
+                  ในไฟล์{' '}
+                  <code className="px-1 py-0.5 rounded bg-surface-subtle text-text-primary">
+                    .env.local
+                  </code>{' '}
+                  หากต้องการเปลี่ยนไฟล์ ให้แก้ไข path แล้วรีสตาร์ทเซิร์ฟเวอร์ จากนั้นกด
+                  “ซิงก์ตอนนี้”
+                </span>
+              </div>
+            )}
+          </Card>
+        </>
+      )}
 
       {/* Conflict Resolution Card (shown when VERSION_CONFLICT occurs) */}
       {conflict && (
@@ -408,7 +520,7 @@ export function ExcelSettingsView({
               </h2>
               <p className="font-label text-label-md text-text-secondary">
                 <span className="hidden lg:inline">
-                  พบความต่างระหว่างข้อมูลในแอปกับไฟล์ Excel กรุณาเลือกค่าที่ต้องการเก็บ
+                  พบความต่างระหว่างข้อมูลในแอปกับแหล่งข้อมูล กรุณาเลือกค่าที่ต้องการเก็บ
                 </span>
                 <span className="lg:hidden">เลือกค่าที่ต้องการเก็บในแต่ละฟิลด์</span>
               </p>
@@ -485,7 +597,7 @@ export function ExcelSettingsView({
 
                       <label
                         htmlFor={`conflict-${field.key}-excel`}
-                        aria-label={`เลือกค่าใน Excel สำหรับ ${field.label}`}
+                        aria-label={`เลือกค่าในแหล่งข้อมูลสำหรับ ${field.label}`}
                         className={`p-3 rounded-[8px] flex items-center justify-between gap-3 cursor-pointer transition-colors duration-state-change ${
                           excelSelected
                             ? 'border-2 border-accent bg-surface-subtle/60'
@@ -500,7 +612,7 @@ export function ExcelSettingsView({
                                 : 'text-text-secondary'
                             }`}
                           >
-                            ค่าใน Excel
+                            ค่าในแหล่งข้อมูล
                           </span>
                           <span className="font-body text-body-md font-medium text-text-primary truncate tabular-nums">
                             {field.excelDisplay}
@@ -527,8 +639,8 @@ export function ExcelSettingsView({
             </div>
           ) : (
             <p className="font-body text-body-md text-text-secondary">
-              ไฟล์ Excel ถูกอัปเดตจากภายนอก กด “ยืนยันค่าที่เลือก”
-              เพื่อบันทึกข้อมูลที่คุณกรอกลงรุ่นล่าสุด หรือ “ยกเลิก” เพื่อใช้ข้อมูลจาก Excel
+              แหล่งข้อมูลถูกอัปเดตจากภายนอก กด “ยืนยันค่าที่เลือก”
+              เพื่อบันทึกข้อมูลที่คุณกรอกลงรุ่นล่าสุด หรือ “ยกเลิก” เพื่อใช้ข้อมูลจากแหล่งข้อมูล
             </p>
           )}
 

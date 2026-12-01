@@ -26,6 +26,8 @@ export default async function HomePage({
           syncStatus: snapshot.syncStatus,
           errorMessage: snapshot.errorMessage,
           sourceFileName: snapshot.sourceFileName,
+          sourceType: snapshot.sourceType ?? 'excel',
+          sourceUrl: snapshot.sourceUrl,
           lastBackupAt: snapshot.lastBackupAt ?? null,
         },
         meta: {

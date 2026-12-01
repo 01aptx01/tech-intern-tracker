@@ -54,7 +54,7 @@ export function ConflictDialog({
               id="conflict-title"
               className="font-title text-title-lg text-text-primary"
             >
-              ไฟล์ Excel มีการเปลี่ยนแปลง
+              แหล่งข้อมูลมีการเปลี่ยนแปลง
             </h2>
           </div>
 

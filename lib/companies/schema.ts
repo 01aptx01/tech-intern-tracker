@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   announcementStatuses,
   evidenceLevels,
+  interviewResultValues,
   userStatusValues,
 } from '@/types/company';
 
@@ -14,6 +15,13 @@ const dateOnly = z.preprocess(
   z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'วันที่ต้องเป็น YYYY-MM-DD')
+    .refine((value) => {
+      const date = new Date(`${value}T12:00:00Z`);
+      return (
+        !Number.isNaN(date.getTime()) &&
+        date.toISOString().slice(0, 10) === value
+      );
+    }, 'วันที่ไม่ถูกต้อง')
     .nullable(),
 );
 const httpUrl = z.preprocess(
@@ -53,6 +61,16 @@ export const companyInputSchema = z
     contactedAt: dateOnly,
     followUpAt: dateOnly,
     personalNotes: nullableText(5_000),
+    appliedAt: dateOnly,
+    interviewAt: dateOnly,
+    interviewResult: z.preprocess(
+      emptyToNull,
+      z.enum(interviewResultValues).nullable(),
+    ),
+    interviewDetails: nullableText(2_000),
+    offerDeadline: dateOnly,
+    nextAction: nullableText(2_000),
+
     interestedPositions: nullableText(2_000),
     appliedPositions: nullableText(2_000),
     travelNotes: nullableText(2_000),

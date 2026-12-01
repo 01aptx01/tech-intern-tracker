@@ -19,6 +19,7 @@ import { companyInputSchema } from '@/lib/companies/schema';
 import {
   announcementStatuses,
   evidenceLevels,
+  interviewResultValues,
   userStatusValues,
   type CompanyInput,
   type CompanyRecord,
@@ -357,6 +358,56 @@ export function CompanyForm({
                     <TextInput
                       {...register('appliedPositions')}
                       placeholder="เช่น Frontend Intern"
+                    />
+                  </FormField>
+                  <FormField label="วันที่ส่งใบสมัคร">
+                    <TextInput
+                      type="date"
+                      {...register('appliedAt')}
+                      className="tabular-nums"
+                    />
+                  </FormField>
+                  <FormField label="วันที่สัมภาษณ์">
+                    <TextInput
+                      type="date"
+                      {...register('interviewAt')}
+                      className="tabular-nums"
+                    />
+                  </FormField>
+                  <FormField label="ผลสัมภาษณ์">
+                    <SelectInput
+                      {...register('interviewResult')}
+                      className="w-full"
+                    >
+                      <option value="">ไม่ระบุ</option>
+                      {interviewResultValues.map((result) => (
+                        <option key={result} value={result}>
+                          {result}
+                        </option>
+                      ))}
+                    </SelectInput>
+                  </FormField>
+                  <FormField label="วันหมดเขตตอบรับ">
+                    <TextInput
+                      type="date"
+                      {...register('offerDeadline')}
+                      className="tabular-nums"
+                    />
+                  </FormField>
+                  <FormField label="รายละเอียดสัมภาษณ์" className="col-span-2">
+                    <TextInput
+                      {...register('interviewDetails')}
+                      placeholder="เวลา สถานที่ ลิงก์ หรือรอบสัมภาษณ์"
+                    />
+                  </FormField>
+                  <FormField
+                    label="งานถัดไป"
+                    className="col-span-2"
+                    hint="ใช้วันที่ติดตามเพื่อกำหนดวันทำ"
+                  >
+                    <TextInput
+                      {...register('nextAction')}
+                      placeholder="เช่น ส่งเอกสาร หรือยืนยันเวลาสัมภาษณ์"
                     />
                   </FormField>
                   <FormField label="วันที่ติดต่อ">

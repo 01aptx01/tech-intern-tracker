@@ -32,6 +32,13 @@ const base: CompanyRecord = {
   contactedAt: null,
   followUpAt: null,
   personalNotes: 'สนใจ backend',
+  appliedAt: null,
+  interviewAt: null,
+  interviewResult: null,
+  interviewDetails: null,
+  offerDeadline: null,
+  nextAction: null,
+
   interestedPositions: null,
   appliedPositions: null,
   travelNotes: null,
@@ -43,7 +50,6 @@ const base: CompanyRecord = {
   companyWebsiteUrl: null,
   phone: null,
   email: null,
-
 };
 it('searches Thai and English tokens across fields', () =>
   expect(matchesSearch(base, 'อัลฟ่า backend')).toBe(true));

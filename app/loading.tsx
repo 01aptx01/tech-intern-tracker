@@ -1,7 +1,10 @@
 export default function Loading() {
   return (
-    <div className="min-h-screen flex bg-canvas text-text-primary" aria-live="polite">
-      <p className="sr-only">กำลังโหลดข้อมูลจาก Excel</p>
+    <div
+      className="min-h-screen flex bg-canvas text-text-primary"
+      aria-live="polite"
+    >
+      <p className="sr-only">กำลังโหลดข้อมูล</p>
       <aside className="hidden lg:flex w-60 shrink-0 min-h-screen bg-surface border-r border-border p-6 flex-col gap-8">
         <div className="h-7 w-36 rounded-[8px] bg-surface-subtle animate-pulse" />
         <div className="flex flex-col gap-2">

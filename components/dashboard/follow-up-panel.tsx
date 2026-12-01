@@ -51,7 +51,8 @@ export function FollowUpPanel({
                       <span>
                         {record.companyName}{' '}
                         <span className="text-text-secondary">
-                          · {record.userStatus ?? 'ยังไม่สมัคร'}
+                          ·{' '}
+                          {record.nextAction || record.userStatus || 'ยังไม่สมัคร'}
                         </span>
                       </span>
                       <span className="shrink-0">

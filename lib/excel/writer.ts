@@ -19,6 +19,7 @@ import {
   TECHNICAL_HEADER,
 } from './constants';
 import { dateOnlyToExcelDate } from './date';
+import { normalizeHeader } from './headers';
 import { loadWorkbookState } from './reader';
 
 type MutableTableModel = { tableRef?: string; autoFilterRef?: string };
@@ -62,7 +63,10 @@ function setCell(
     field === 'applicationDeadline' ||
     field === 'verifiedAt' ||
     field === 'contactedAt' ||
-    field === 'followUpAt'
+    field === 'followUpAt' ||
+    field === 'appliedAt' ||
+    field === 'interviewAt' ||
+    field === 'offerDeadline'
   ) {
     cell.value = dateOnlyToExcelDate(value as string | null);
     cell.numFmt = 'yyyy-mm-dd';
@@ -133,10 +137,7 @@ function trimDataValidations(worksheet: ExcelJS.Worksheet, lastRow: number) {
   }
 }
 
-function setDataValidations(
-  worksheet: ExcelJS.Worksheet,
-  lastRow: number,
-) {
+function setDataValidations(worksheet: ExcelJS.Worksheet, lastRow: number) {
   const dataValidations = (
     worksheet as unknown as {
       dataValidations: {
@@ -330,17 +331,15 @@ export function prepareTechnicalIds(state: WorkbookState) {
       activeCell: 'C5',
     },
   ];
-  records.forEach(
-    (record) => {
-      const rowNumber = rowById.get(record.id)!;
-      worksheet.getCell(rowNumber, RECORD_ID_COLUMN).value = record.id;
-      writeRecordCells(worksheet, rowNumber, record, [
-        'applicationUrl',
-        'primarySourceUrl',
-        'secondarySourceUrl',
-      ]);
-    },
-  );
+  records.forEach((record) => {
+    const rowNumber = rowById.get(record.id)!;
+    worksheet.getCell(rowNumber, RECORD_ID_COLUMN).value = record.id;
+    writeRecordCells(worksheet, rowNumber, record, [
+      'applicationUrl',
+      'primarySourceUrl',
+      'secondarySourceUrl',
+    ]);
+  });
   if (state.needsValidationRepair)
     setDataValidations(worksheet, state.lastDataRow);
 }
@@ -349,23 +348,41 @@ function prepareExtendedColumns(worksheet: ExcelJS.Worksheet, lastRow: number) {
   extensionHeaders.forEach((header, index) => {
     const column = 26 + index;
     const current = worksheet.getCell(HEADER_ROW, column).value;
-    if (current !== header) {
-      const occupied = Array.from({ length: Math.max(worksheet.rowCount - HEADER_ROW + 1, 1) }, (_, row) =>
-        worksheet.getCell(HEADER_ROW + row, column).value,
+    if (normalizeHeader(current) !== normalizeHeader(header)) {
+      const occupied = Array.from(
+        { length: Math.max(worksheet.rowCount - HEADER_ROW + 1, 1) },
+        (_, row) => worksheet.getCell(HEADER_ROW + row, column).value,
       ).some((value) => value !== null && value !== undefined && value !== '');
-      if (occupied) throw new AppError('INVALID_WORKBOOK', `คอลัมน์ ${column} มีข้อมูลอื่นอยู่ กรุณาย้ายข้อมูลก่อนเพิ่มช่องใหม่`, 500, false);
+      if (occupied)
+        throw new AppError(
+          'INVALID_WORKBOOK',
+          `คอลัมน์ ${column} มีข้อมูลอื่นอยู่ กรุณาย้ายข้อมูลก่อนเพิ่มช่องใหม่`,
+          500,
+          false,
+        );
       worksheet.getCell(HEADER_ROW, column).value = header;
       worksheet.getColumn(column).width = 25;
     }
   });
   // Replace only the application-status validation; preserve custom workbook rules.
-  const validations = (worksheet as unknown as { dataValidations: { model: Record<string, ExcelJS.DataValidation>; add: (address: string, validation: ExcelJS.DataValidation) => void } }).dataValidations;
+  const validations = (
+    worksheet as unknown as {
+      dataValidations: {
+        model: Record<string, ExcelJS.DataValidation>;
+        add: (address: string, validation: ExcelJS.DataValidation) => void;
+      };
+    }
+  ).dataValidations;
   for (const address of Object.keys(validations.model)) {
     if (/^S\d+(?::S\d+)?$/i.test(address)) delete validations.model[address];
   }
   validations.add(`S${DATA_START_ROW}:S${Math.max(lastRow, DATA_START_ROW)}`, {
-    type: 'list', allowBlank: true, formulae: [`"${userStatuses.join(',')}"`],
-    showErrorMessage: true, errorStyle: 'stop', errorTitle: 'สถานะผู้สมัครไม่ถูกต้อง',
+    type: 'list',
+    allowBlank: true,
+    formulae: [`"${userStatuses.join(',')}"`],
+    showErrorMessage: true,
+    errorStyle: 'stop',
+    errorTitle: 'สถานะผู้สมัครไม่ถูกต้อง',
     error: 'เลือกสถานะของคุณจากรายการที่กำหนด หรือปล่อยว่าง',
   });
 }

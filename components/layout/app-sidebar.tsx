@@ -87,7 +87,7 @@ export function AppSidebar({
           type="button"
           onClick={onSync}
           disabled={syncStatus === 'reading' || syncStatus === 'writing'}
-          title="คลิกเพื่อซิงก์ข้อมูลจาก Excel ตอนนี้"
+          title="คลิกเพื่อซิงก์ข้อมูลล่าสุด"
           className="flex items-center justify-between px-2 py-1 rounded-[8px] hover:bg-surface-subtle transition-colors duration-state-change cursor-pointer disabled:cursor-wait"
         >
           <span className="font-label text-label-sm text-text-secondary tabular-nums">

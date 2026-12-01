@@ -34,6 +34,12 @@
 
 ![ลิงก์สมัครและ Job Description](latest-links.png)
 
+## วันและขั้นตอนสมัคร
+
+![ฟอร์มวันสมัครและสัมภาษณ์](latest-milestones.png)
+
+![ฟอร์มวันสมัครและสัมภาษณ์บนมือถือ](latest-mobile-milestones.png)
+
 ## Excel และการตั้งค่าล่าสุด
 
 ![การตั้งค่า Excel ในธีมสว่าง](latest-settings.png)

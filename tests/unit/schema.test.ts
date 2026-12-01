@@ -26,6 +26,17 @@ describe('company schema', () => {
       companyInputSchema.safeParse({ ...base, allowanceUnit: 'ปี' }).success,
     ).toBe(false);
   });
+  it('rejects nonexistent dates and accepts leap days', () => {
+    const base = { ...emptyCompanyInput(), companyName: 'Example' };
+    expect(
+      companyInputSchema.safeParse({ ...base, interviewAt: '2026-02-31' })
+        .success,
+    ).toBe(false);
+    expect(
+      companyInputSchema.safeParse({ ...base, interviewAt: '2028-02-29' })
+        .success,
+    ).toBe(true);
+  });
   it('rejects non-http URLs', () =>
     expect(
       companyInputSchema.safeParse({

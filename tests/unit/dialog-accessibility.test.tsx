@@ -124,7 +124,7 @@ describe('accessible modal lifecycle', () => {
     );
     expect(
       await screen.findByRole('alertdialog', {
-        name: 'ไฟล์ Excel มีการเปลี่ยนแปลง',
+        name: 'แหล่งข้อมูลมีการเปลี่ยนแปลง',
       }),
     ).toHaveAttribute('open');
     await waitFor(() =>

@@ -12,7 +12,7 @@ export const RECORD_ID_COLUMN = 23;
 export const TECHNICAL_HEADER = '_record_id';
 export const FULL_COMPANY_NAME_COLUMN = 24;
 export const OPEN_PROGRAMS_COLUMN = 25;
-export const LAST_DATA_COLUMN = 36;
+export const LAST_DATA_COLUMN = 42;
 
 export const coreHeaders = [
   'ลำดับ',
@@ -57,6 +57,12 @@ export const extensionHeaders = [
   'อีเมลติดต่อ',
   'จำนวนเบี้ยเลี้ยง',
   'หน่วยเบี้ยเลี้ยง',
+  'วันที่ส่งใบสมัคร',
+  'วันที่สัมภาษณ์',
+  'ผลสัมภาษณ์',
+  'รายละเอียดสัมภาษณ์',
+  'วันหมดเขตตอบรับ',
+  'งานถัดไป',
 ] as const;
 
 export const fieldColumns = {
@@ -95,6 +101,12 @@ export const fieldColumns = {
   email: 34,
   allowanceAmount: 35,
   allowanceUnit: 36,
+  appliedAt: 37,
+  interviewAt: 38,
+  interviewResult: 39,
+  interviewDetails: 40,
+  offerDeadline: 41,
+  nextAction: 42,
 
   id: 23,
 } as const;
@@ -104,6 +116,9 @@ export const dateFields = new Set([
   'verifiedAt',
   'contactedAt',
   'followUpAt',
+  'appliedAt',
+  'interviewAt',
+  'offerDeadline',
 ]);
 export const arrayFields = new Set([
   'techRoles',

@@ -101,8 +101,8 @@ describe('Excel repository round-trip', () => {
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.readFile(filePath);
     const sheet = workbook.getWorksheet('บริษัทฝึกงาน')!;
-    sheet.getCell('AK4').value = 'คอลัมน์ส่วนตัว';
-    sheet.getCell('AK5').value = 'เก็บข้อมูลนี้';
+    sheet.getCell('AQ4').value = 'คอลัมน์ส่วนตัว';
+    sheet.getCell('AQ5').value = 'เก็บข้อมูลนี้';
     await workbook.xlsx.writeFile(filePath);
     const initial = await repository.initialize();
     const updated = await repository.update(
@@ -112,7 +112,7 @@ describe('Excel repository round-trip', () => {
     );
     const external = new ExcelJS.Workbook();
     await external.xlsx.readFile(filePath);
-    expect(external.getWorksheet('บริษัทฝึกงาน')!.getCell('AK5').value).toBe(
+    expect(external.getWorksheet('บริษัทฝึกงาน')!.getCell('AQ5').value).toBe(
       'เก็บข้อมูลนี้',
     );
     external.getWorksheet('บริษัทฝึกงาน')!.getCell('V5').value = 'แก้จาก Excel';
@@ -128,6 +128,85 @@ describe('Excel repository round-trip', () => {
       'แก้จาก Excel',
     );
     expect(final.getWorksheet('บริษัทฝึกงาน')!.getCell('AI5').value).toBe('500');
+  });
+
+  it('round-trips milestone dates and rejects collisions with existing custom columns', async () => {
+    const initial = await repository.initialize();
+    const values = {
+      appliedAt: '2026-12-01',
+      interviewAt: '2026-12-15',
+      interviewResult: 'รอสัมภาษณ์',
+      interviewDetails: '10:00 ออนไลน์',
+      offerDeadline: '2027-01-05',
+      nextAction: 'ยืนยันสัมภาษณ์',
+    };
+    const next = await repository.update(
+      initial.records[0].id,
+      initial.version,
+      values,
+    );
+    expect(next.records[0]).toMatchObject(values);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(filePath);
+    const sheet = workbook.getWorksheet('บริษัทฝึกงาน')!;
+    expect(sheet.getCell('AK4').value).toBe('วันที่ส่งใบสมัคร');
+    expect(sheet.getCell('AL5').value).toBeInstanceOf(Date);
+    expect(sheet.getCell('AP5').value).toBe('ยืนยันสัมภาษณ์');
+    expect(
+      (await repository.getSnapshot({ fresh: true })).records[0],
+    ).toMatchObject(values);
+  });
+
+  it('preserves old custom data that occupies new milestone columns', async () => {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(filePath);
+    workbook.getWorksheet('บริษัทฝึกงาน')!.getCell('AK4').value = 'คอลัมน์ของฉัน';
+    workbook.getWorksheet('บริษัทฝึกงาน')!.getCell('AK5').value = 'อย่าลบ';
+    await workbook.xlsx.writeFile(filePath);
+    const initial = await repository.initialize();
+    await expect(
+      repository.update(initial.records[0].id, initial.version, {
+        interviewAt: '2026-12-15',
+      }),
+    ).rejects.toThrow('คอลัมน์ 37');
+    const unchanged = new ExcelJS.Workbook();
+    await unchanged.xlsx.readFile(filePath);
+    expect(unchanged.getWorksheet('บริษัทฝึกงาน')!.getCell('AK5').value).toBe(
+      'อย่าลบ',
+    );
+  });
+
+  it('reads and writes formatted rich-text headers from spreadsheet editors', async () => {
+    const initial = await repository.initialize();
+    await repository.update(initial.records[0].id, initial.version, {
+      appliedAt: '2026-12-01',
+      interviewAt: '2026-12-15',
+    });
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(filePath);
+    const sheet = workbook.getWorksheet('บริษัทฝึกงาน')!;
+    for (const address of ['D4', 'AK4', 'AL4']) {
+      const cell = sheet.getCell(address);
+      const text = cell.value as string;
+      cell.value = {
+        richText: [{ text: text.slice(0, 3) }, { text: text.slice(3) }],
+      };
+    }
+    await workbook.xlsx.writeFile(filePath);
+    const refreshed = await repository.getSnapshot({ fresh: true });
+    expect(refreshed.records[0]).toMatchObject({
+      appliedAt: '2026-12-01',
+      interviewAt: '2026-12-15',
+    });
+    const next = await repository.update(
+      refreshed.records[0].id,
+      refreshed.version,
+      { nextAction: 'ยืนยันเวลา' },
+    );
+    expect(next.records[0]).toMatchObject({
+      appliedAt: '2026-12-01',
+      nextAction: 'ยืนยันเวลา',
+    });
   });
 
   it('supports the bundled workbook template and keeps new values after reopening', async () => {
@@ -221,6 +300,12 @@ describe('Excel repository round-trip', () => {
       contactedAt: null,
       followUpAt: null,
       personalNotes: null,
+      appliedAt: null,
+      interviewAt: null,
+      interviewResult: null,
+      interviewDetails: null,
+      offerDeadline: null,
+      nextAction: null,
       interestedPositions: null,
       appliedPositions: null,
       travelNotes: null,
@@ -309,6 +394,12 @@ describe('Excel repository round-trip', () => {
     expect(
       (await repository.getSnapshot({ fresh: true })).records[0].userStatus,
     ).toBeNull();
+    const unlocked = await repository.update(
+      initial.records[0].id,
+      initial.version,
+      { nextAction: 'ติดตามภายหลัง' },
+    );
+    expect(unlocked.records[0].nextAction).toBe('ติดตามภายหลัง');
   });
 
   it('detects an external Excel change and refreshes the snapshot', async () => {

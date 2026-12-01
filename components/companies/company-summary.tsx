@@ -15,6 +15,16 @@ export function CompanySummary({ record }: { record: CompanyRecord }) {
           ? `${Number(record.allowanceAmount).toLocaleString('th-TH')} บาท${record.allowanceUnit ? `/${record.allowanceUnit}` : ' (ไม่ระบุหน่วย)'}`
           : record.allowance || 'ไม่ระบุเบี้ยเลี้ยง'}
       </span>
+      {record.nextAction && <span>งานถัดไป: {record.nextAction}</span>}
+      {record.interviewAt && (
+        <span>
+          สัมภาษณ์: {formatThaiShortDate(record.interviewAt)}
+          {record.interviewResult ? ` · ${record.interviewResult}` : ''}
+        </span>
+      )}
+      {record.offerDeadline && (
+        <span>ตอบรับภายใน: {formatThaiShortDate(record.offerDeadline)}</span>
+      )}
       <span>
         ตรวจล่าสุด {formatThaiShortDate(record.verifiedAt)}
         {warnings.length > 0 && (

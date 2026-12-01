@@ -17,6 +17,14 @@ export const userStatusValues = [
   'ไม่มี',
 ] as const;
 
+export const interviewResultValues = [
+  'รอสัมภาษณ์',
+  'รอผล',
+  'ผ่าน',
+  'ไม่ผ่าน',
+  'ยกเลิก',
+] as const;
+
 export type AnnouncementStatus = (typeof announcementStatuses)[number];
 export type EvidenceLevel = (typeof evidenceLevels)[number];
 export type UserStatus = (typeof userStatusValues)[number] | null;
@@ -47,6 +55,13 @@ export interface CompanyRecord {
   contactedAt: string | null;
   followUpAt: string | null;
   personalNotes: string | null;
+  appliedAt: string | null;
+  interviewAt: string | null;
+  interviewResult: string | null;
+  interviewDetails: string | null;
+  offerDeadline: string | null;
+  nextAction: string | null;
+
   interestedPositions: string | null;
   appliedPositions: string | null;
   travelNotes: string | null;
@@ -68,6 +83,8 @@ export interface WorkbookSnapshot {
   lastModifiedAt: string;
   total: number;
   sourceFileName: string;
+  sourceType?: 'excel' | 'google';
+  sourceUrl?: string;
   lastBackupAt?: string | null;
   syncStatus: 'synced' | 'reading' | 'writing' | 'locked' | 'error';
   errorMessage?: string;

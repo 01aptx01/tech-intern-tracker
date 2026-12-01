@@ -22,7 +22,7 @@ import {
   REQUIRED_SHEETS,
 } from './constants';
 import { excelDateToDateOnly } from './date';
-import { validateAndMapHeaders } from './headers';
+import { normalizeHeader, validateAndMapHeaders } from './headers';
 import { hashWorkbook } from './snapshot';
 
 export interface WorkbookState {
@@ -282,58 +282,106 @@ export async function loadWorkbookState(
       contactedAt: excelDateToDateOnly(value(20)),
       followUpAt: excelDateToDateOnly(value(21)),
       personalNotes: cleanText(value(22)),
+      appliedAt: excelDateToDateOnly(
+        normalizeHeader(worksheet.getCell(4, 37).value) ===
+          normalizeHeader(extensionHeaders[11])
+          ? value(37)
+          : null,
+      ),
+      interviewAt: excelDateToDateOnly(
+        normalizeHeader(worksheet.getCell(4, 38).value) ===
+          normalizeHeader(extensionHeaders[12])
+          ? value(38)
+          : null,
+      ),
+      interviewResult: cleanText(
+        normalizeHeader(worksheet.getCell(4, 39).value) ===
+          normalizeHeader(extensionHeaders[13])
+          ? value(39)
+          : null,
+      ),
+      interviewDetails: cleanText(
+        normalizeHeader(worksheet.getCell(4, 40).value) ===
+          normalizeHeader(extensionHeaders[14])
+          ? value(40)
+          : null,
+      ),
+      offerDeadline: excelDateToDateOnly(
+        normalizeHeader(worksheet.getCell(4, 41).value) ===
+          normalizeHeader(extensionHeaders[15])
+          ? value(41)
+          : null,
+      ),
+      nextAction: cleanText(
+        normalizeHeader(worksheet.getCell(4, 42).value) ===
+          normalizeHeader(extensionHeaders[16])
+          ? value(42)
+          : null,
+      ),
+
       interestedPositions: cleanText(
-        worksheet.getCell(4, 26).value === extensionHeaders[0]
+        normalizeHeader(worksheet.getCell(4, 26).value) ===
+          normalizeHeader(extensionHeaders[0])
           ? value(26)
           : null,
       ),
       appliedPositions: cleanText(
-        worksheet.getCell(4, 27).value === extensionHeaders[1]
+        normalizeHeader(worksheet.getCell(4, 27).value) ===
+          normalizeHeader(extensionHeaders[1])
           ? value(27)
           : null,
       ),
       travelNotes: cleanText(
-        worksheet.getCell(4, 28).value === extensionHeaders[2]
+        normalizeHeader(worksheet.getCell(4, 28).value) ===
+          normalizeHeader(extensionHeaders[2])
           ? value(28)
           : null,
       ),
       allowance: cleanText(
-        worksheet.getCell(4, 29).value === extensionHeaders[3]
+        normalizeHeader(worksheet.getCell(4, 29).value) ===
+          normalizeHeader(extensionHeaders[3])
           ? value(29)
           : null,
       ),
       allowanceAmount: cleanText(
-        worksheet.getCell(4, 35).value === extensionHeaders[9]
+        normalizeHeader(worksheet.getCell(4, 35).value) ===
+          normalizeHeader(extensionHeaders[9])
           ? value(35)
           : null,
       ),
       allowanceUnit: cleanText(
-        worksheet.getCell(4, 36).value === extensionHeaders[10]
+        normalizeHeader(worksheet.getCell(4, 36).value) ===
+          normalizeHeader(extensionHeaders[10])
           ? value(36)
           : null,
       ),
       jobDescriptionUrl: cleanText(
-        worksheet.getCell(4, 30).value === extensionHeaders[4]
+        normalizeHeader(worksheet.getCell(4, 30).value) ===
+          normalizeHeader(extensionHeaders[4])
           ? value(30, true)
           : null,
       ),
       companyPageUrl: cleanText(
-        worksheet.getCell(4, 31).value === extensionHeaders[5]
+        normalizeHeader(worksheet.getCell(4, 31).value) ===
+          normalizeHeader(extensionHeaders[5])
           ? value(31, true)
           : null,
       ),
       companyWebsiteUrl: cleanText(
-        worksheet.getCell(4, 32).value === extensionHeaders[6]
+        normalizeHeader(worksheet.getCell(4, 32).value) ===
+          normalizeHeader(extensionHeaders[6])
           ? value(32, true)
           : null,
       ),
       phone: cleanText(
-        worksheet.getCell(4, 33).value === extensionHeaders[7]
+        normalizeHeader(worksheet.getCell(4, 33).value) ===
+          normalizeHeader(extensionHeaders[7])
           ? value(33)
           : null,
       ),
       email: cleanText(
-        worksheet.getCell(4, 34).value === extensionHeaders[8]
+        normalizeHeader(worksheet.getCell(4, 34).value) ===
+          normalizeHeader(extensionHeaders[8])
           ? value(34)
           : null,
       ),
