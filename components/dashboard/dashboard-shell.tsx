@@ -1,37 +1,22 @@
 'use client';
 
-import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
 import { CompanyDirectory } from '@/components/companies/company-directory';
 import { CompanyForm } from '@/components/companies/company-form';
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { MobileBottomNav } from '@/components/layout/mobile-bottom-nav';
 import type { AppTab } from '@/components/layout/navigation-types';
-import {
-  ExcelSettingsView,
-  type ConflictState,
-} from '@/components/settings/excel-settings-view';
+import { ExcelSettingsView } from '@/components/settings/excel-settings-view';
 import { ConflictDialog } from '@/components/sync/conflict-dialog';
 import { FileLockAlert } from '@/components/sync/file-lock-alert';
 import { Button } from '@/components/ui/button';
 import { Icon } from '@/components/ui/icon';
 import { Toast } from '@/components/ui/toast';
-import { companiesKey, useCompanies } from '@/hooks/use-companies';
-import { useExcelEvents } from '@/hooks/use-excel-events';
-import {
-  ClientApiError,
-  createCompany,
-  patchCompany,
-  removeCompany,
-  type CompaniesResponse,
-} from '@/lib/api/client';
+import type { CompaniesResponse } from '@/lib/api/client';
 import { emptyCompanyInput, recordToInput } from '@/lib/companies/mapper';
-import type { CompanyInput, CompanyRecord, UserStatus } from '@/types/company';
+import { useDashboard } from './use-dashboard';
 import { DeadlinePanel } from './deadline-panel';
 import { KpiGrid } from './kpi-grid';
 import { StatusCharts } from './status-chart';
-
-type ToastMessage = { message: string; kind: 'success' | 'error' } | null;
 
 export function DashboardShell({
   initialData,
@@ -40,218 +25,38 @@ export function DashboardShell({
   initialData: CompaniesResponse;
   initialTab?: AppTab;
 }) {
-  const queryClient = useQueryClient();
-  const companies = useCompanies(initialData);
-
-  const [activeTab, setActiveTab] = useState<AppTab>(initialTab);
-  const [editorRecord, setEditorRecord] = useState<
-    CompanyRecord | null | undefined
-  >(undefined);
-  const [busy, setBusy] = useState(false);
-  const [locked, setLocked] = useState(false);
-  const [serverError, setServerError] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<ConflictState | null>(null);
-  const [showConflictDialog, setShowConflictDialog] = useState(false);
-  const [draftForRetry, setDraftForRetry] = useState<CompanyInput | null>(null);
-  const [toast, setToast] = useState<ToastMessage>(null);
-
-  const selectTab = useCallback((tab: AppTab) => {
-    setActiveTab(tab);
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      if (tab === 'overview') url.searchParams.delete('tab');
-      else url.searchParams.set('tab', tab);
-      window.history.replaceState(null, '', url.toString());
-    }
-  }, []);
-
-  const notify = useCallback(
-    (message: string, kind: 'error' | 'success' = 'success') => {
-      setToast({ message, kind });
-    },
-    [],
-  );
-
-  useExcelEvents(notify);
-
-  const response = companies.data;
-  const records = response.data.records;
-  const version = response.meta.version;
-  const syncStatus = response.data.syncStatus;
-  const sourceFileName = response.data.sourceFileName ?? 'internships.xlsx';
-  const lastBackupAt = response.data.lastBackupAt ?? null;
-
-  const updateCache = (next: {
-    data: { records: CompanyRecord[]; total: number };
-    meta: { version: string; lastModifiedAt: string };
-  }) => {
-    queryClient.setQueryData<CompaniesResponse>(companiesKey, (prev) => ({
-      data: {
-        records: next.data.records,
-        total: next.data.total,
-        syncStatus: 'synced',
-        sourceFileName: prev?.data.sourceFileName ?? sourceFileName,
-        lastBackupAt: new Date().toISOString(),
-      },
-      meta: next.meta,
-    }));
-  };
-
-  const handleError = async (
-    error: unknown,
-    draft?: CompanyInput,
-    targetRecord?: CompanyRecord | null,
-  ) => {
-    const api = error instanceof ClientApiError ? error : null;
-    if (api?.detail.code === 'VERSION_CONFLICT') {
-      const effectiveDraft = draft ?? emptyCompanyInput();
-      const refreshed = await companies.refetch({ cancelRefetch: false });
-      const latestRecords = refreshed.data?.data.records ?? records;
-      const latestRecord = targetRecord
-        ? (latestRecords.find((r) => r.id === targetRecord.id) ?? null)
-        : null;
-      setConflict({
-        recordId: targetRecord?.id ?? null,
-        companyName:
-          targetRecord?.companyName ||
-          effectiveDraft.companyName ||
-          'รายการที่แก้ไข',
-        draft: effectiveDraft,
-        latestRecord,
-      });
-      setShowConflictDialog(true);
-    }
-    if (api?.detail.code === 'WORKBOOK_LOCKED') {
-      setLocked(true);
-    }
-    const message =
-      api?.detail.message ??
-      (error instanceof Error ? error.message : 'ดำเนินการไม่สำเร็จ');
-    setServerError(message);
-    notify(message, 'error');
-  };
-
-  const openAdd = () => {
-    const draft = emptyCompanyInput();
-    setEditorRecord(null);
-    setDraftForRetry(draft);
-    setServerError(null);
-  };
-
-  const openEdit = (record: CompanyRecord) => {
-    setEditorRecord(record);
-    setDraftForRetry(recordToInput(record));
-    setServerError(null);
-  };
-
-  const submit = async (input: CompanyInput) => {
-    setBusy(true);
-    setServerError(null);
-    try {
-      const next = editorRecord
-        ? await patchCompany(editorRecord.id, version, input)
-        : await createCompany(version, input);
-      updateCache(next);
-      setEditorRecord(undefined);
-      setLocked(false);
-      setConflict(null);
-      notify('บันทึกลง Excel แล้ว');
-    } catch (error) {
-      await handleError(error, input, editorRecord);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = async (confirmationName: string) => {
-    if (!editorRecord) return;
-    setBusy(true);
-    setServerError(null);
-    try {
-      const next = await removeCompany(
-        editorRecord.id,
-        version,
-        confirmationName,
-      );
-      updateCache(next);
-      setEditorRecord(undefined);
-      notify('ลบรายการและบันทึก backup แล้ว');
-    } catch (error) {
-      await handleError(error, recordToInput(editorRecord), editorRecord);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const quickStatus = async (record: CompanyRecord, status: UserStatus) => {
-    try {
-      const next = await patchCompany(record.id, version, {
-        userStatus: status,
-      });
-      updateCache(next);
-      const label = status ?? 'ยังไม่สมัคร';
-      notify(`อัปเดตสถานะเป็น “${label}” แล้ว`);
-    } catch (error) {
-      await handleError(
-        error,
-        { ...recordToInput(record), userStatus: status },
-        record,
-      );
-    }
-  };
-
-  const syncNow = async () => {
-    const result = await companies.refetch({ cancelRefetch: false });
-    if (result.error) {
-      await handleError(result.error);
-      return;
-    }
-    if (result.data?.data.syncStatus === 'error') {
-      const message =
-        result.data.data.errorMessage ?? 'ไม่สามารถอ่านไฟล์ Excel รุ่นล่าสุดได้';
-      setServerError(message);
-      notify(message, 'error');
-      return;
-    }
-    setLocked(false);
-    notify('ตรวจและซิงก์ข้อมูลจาก Excel ล่าสุดแล้ว');
-  };
-
-  const retry = () => {
-    if (draftForRetry) {
-      void submit(draftForRetry);
-    } else {
-      void syncNow();
-    }
-  };
-
-  const resolveConflict = async (merged: CompanyInput) => {
-    if (!conflict) return;
-    setBusy(true);
-    setServerError(null);
-    try {
-      const latestVersion = companies.data.meta.version;
-      const next = conflict.recordId
-        ? await patchCompany(conflict.recordId, latestVersion, merged)
-        : await createCompany(latestVersion, merged);
-      updateCache(next);
-      setConflict(null);
-      setShowConflictDialog(false);
-      setEditorRecord(undefined);
-      notify('บันทึกค่าที่เลือกและซิงก์ลง Excel แล้ว');
-    } catch (error) {
-      await handleError(error, merged, conflict.latestRecord);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const effectiveSyncStatus = companies.isFetching
-    ? 'reading'
-    : locked
-      ? 'locked'
-      : syncStatus;
-  const lastCheckedAt = new Date(companies.dataUpdatedAt).toISOString();
+  const {
+    activeTab,
+    selectTab,
+    editorRecord,
+    setEditorRecord,
+    busy,
+    locked,
+    serverError,
+    conflict,
+    setConflict,
+    showConflictDialog,
+    setShowConflictDialog,
+    toast,
+    setToast,
+    response,
+    records,
+    syncStatus,
+    sourceFileName,
+    lastBackupAt,
+    effectiveSyncStatus,
+    lastCheckedAt,
+    companies,
+    openAdd,
+    openEdit,
+    submit,
+    remove,
+    quickStatus,
+    syncNow,
+    retry,
+    resolveConflict,
+    setDraftForRetry,
+  } = useDashboard(initialData, initialTab);
 
   return (
     <div className="min-h-screen flex bg-canvas text-text-primary">
@@ -322,9 +127,7 @@ export function DashboardShell({
               <header className="flex items-center justify-between gap-2 lg:gap-4">
                 <div className="flex flex-col lg:gap-1 min-w-0">
                   <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-text-primary">
-                    <span className="hidden lg:inline">
-                      ภาพรวมการสมัครฝึกงาน
-                    </span>
+                    <span className="hidden lg:inline">ภาพรวมการสมัครฝึกงาน</span>
                     <span className="lg:hidden">ภาพรวม</span>
                   </h1>
                   <p className="hidden lg:block font-body text-body-md text-text-secondary">
