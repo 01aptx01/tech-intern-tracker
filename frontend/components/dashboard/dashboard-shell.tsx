@@ -42,7 +42,6 @@ export function DashboardShell({
     setShowConflictDialog,
     toast,
     setToast,
-    response,
     records,
     syncStatus,
     sourceErrorMessage,

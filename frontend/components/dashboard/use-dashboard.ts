@@ -272,7 +272,6 @@ export function useDashboard(
     setShowConflictDialog,
     toast,
     setToast,
-    response,
     records,
     syncStatus,
     sourceErrorMessage,

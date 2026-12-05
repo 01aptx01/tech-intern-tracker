@@ -52,10 +52,7 @@ const dateColumns: Set<number> = new Set(
   ),
 );
 const rangeName = (sheet: string) => `'${sheet.replaceAll("'", "''")}'`;
-const encode = (
-  field: keyof CompanyRecord,
-  value: CompanyRecord[keyof CompanyRecord],
-): string | number => {
+const encode = (value: CompanyRecord[keyof CompanyRecord]): string | number => {
   if (value === null) return '';
   if (Array.isArray(value)) return joinTags(value);
   if (typeof value === 'string' || typeof value === 'number') return value;
@@ -193,7 +190,7 @@ export class SheetsRepository {
   ) {
     return fields.map((field) => ({
       range: `${rangeName(this.config.sheetName)}!${column(fieldColumns[field])}${row}`,
-      values: [[encode(field, record[field])]],
+      values: [[encode(record[field])]],
     }));
   }
   private async mutate(
