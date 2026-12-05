@@ -74,3 +74,12 @@ export const removeCompany = (
   }).then((response) =>
     parse<ApiSuccess<{ records: CompanyRecord[]; total: number }>>(response),
   );
+
+export const httpCompanies = {
+  fetchCompanies,
+  createCompany,
+  patchCompany,
+  removeCompany,
+};
+
+export type CompaniesClient = typeof httpCompanies;

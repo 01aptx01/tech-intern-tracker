@@ -14,6 +14,7 @@ export interface AppSidebarProps {
   lastSyncedAt: string;
   hasConflict?: boolean;
   onSync: () => void;
+  browserStorage?: boolean;
 }
 
 export function AppSidebar({
@@ -23,6 +24,7 @@ export function AppSidebar({
   lastSyncedAt,
   hasConflict = false,
   onSync,
+  browserStorage = false,
 }: AppSidebarProps) {
   const { toggleTheme } = useTheme();
   const hydrated = useHydrated();
@@ -83,23 +85,29 @@ export function AppSidebar({
       </div>
 
       <div className="flex flex-col gap-2 pt-4 border-t border-border">
-        <button
-          type="button"
-          onClick={onSync}
-          disabled={syncStatus === 'reading' || syncStatus === 'writing'}
-          title="คลิกเพื่อซิงก์ข้อมูลล่าสุด"
-          className="flex items-center justify-between px-2 py-1 rounded-[8px] hover:bg-surface-subtle transition-colors duration-state-change cursor-pointer disabled:cursor-wait"
-        >
-          <span className="font-label text-label-sm text-text-secondary tabular-nums">
-            {syncStatus === 'reading' || syncStatus === 'writing'
-              ? 'กำลังซิงก์...'
-              : `ซิงก์ล่าสุด ${syncTime}`}
-          </span>
-          <span
-            className={`inline-block w-2 h-2 rounded-full ${dotClass}`}
-            aria-label={dotLabel}
-          />
-        </button>
+        {browserStorage ? (
+          <p className="px-3 py-2 font-label text-label-md text-text-secondary">
+            เก็บข้อมูลในเบราว์เซอร์
+          </p>
+        ) : (
+          <button
+            type="button"
+            onClick={onSync}
+            disabled={syncStatus === 'reading' || syncStatus === 'writing'}
+            title="คลิกเพื่อซิงก์ข้อมูลล่าสุด"
+            className="flex items-center justify-between px-2 py-1 rounded-[8px] hover:bg-surface-subtle transition-colors duration-state-change cursor-pointer disabled:cursor-wait"
+          >
+            <span className="font-label text-label-sm text-text-secondary tabular-nums">
+              {syncStatus === 'reading' || syncStatus === 'writing'
+                ? 'กำลังซิงก์...'
+                : `ซิงก์ล่าสุด ${syncTime}`}
+            </span>
+            <span
+              className={`inline-block w-2 h-2 rounded-full ${dotClass}`}
+              aria-label={dotLabel}
+            />
+          </button>
+        )}
 
         <button
           id="theme-toggle"

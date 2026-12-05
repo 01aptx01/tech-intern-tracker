@@ -3,33 +3,40 @@
 import type { CompaniesResponse } from '@/shared/types/api';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { AppTab } from '@/frontend/components/layout/navigation-types';
 import type { ConflictState } from '@/frontend/components/settings/excel-settings-view';
 import { companiesKey, useCompanies } from '@/frontend/hooks/use-companies';
 import { useExcelEvents } from '@/frontend/hooks/use-excel-events';
 import {
   ClientApiError,
-  createCompany,
-  patchCompany,
-  removeCompany,
+  httpCompanies,
+  type CompaniesClient,
 } from '@/frontend/api/companies';
 import { emptyCompanyInput, recordToInput } from '@/shared/companies/mapper';
-import type { CompanyInput, CompanyRecord, UserStatus } from '@/shared/types/company';
+import type {
+  CompanyInput,
+  CompanyRecord,
+  UserStatus,
+} from '@/shared/types/company';
 
 type ToastMessage = { message: string; kind: 'success' | 'error' } | null;
 
 export function useDashboard(
   initialData: CompaniesResponse,
   initialTab: AppTab,
+  browserClient?: CompaniesClient,
 ) {
   const queryClient = useQueryClient();
-  const companies = useCompanies(initialData);
+  const { fetchCompanies, createCompany, patchCompany, removeCompany } =
+    browserClient ?? httpCompanies;
+  const companies = useCompanies(initialData, fetchCompanies);
 
   const [activeTab, setActiveTab] = useState<AppTab>(initialTab);
   const [editorRecord, setEditorRecord] = useState<
     CompanyRecord | null | undefined
   >(undefined);
+  const editorBaseVersion = useRef('');
   const [busy, setBusy] = useState(false);
   const [locked, setLocked] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -65,7 +72,7 @@ export function useDashboard(
   const sourceFileName = response.data.sourceFileName ?? 'internships.xlsx';
   const sourceType = response.data.sourceType ?? 'excel';
   const sourceUrl = response.data.sourceUrl;
-  useExcelEvents(notify, sourceType);
+  useExcelEvents(notify, browserClient ? null : sourceType);
   const lastBackupAt = response.data.lastBackupAt ?? null;
 
   const updateCache = (next: {
@@ -80,7 +87,10 @@ export function useDashboard(
         sourceFileName: prev?.data.sourceFileName ?? sourceFileName,
         sourceType: prev?.data.sourceType ?? sourceType,
         sourceUrl: prev?.data.sourceUrl ?? sourceUrl,
-        lastBackupAt: sourceType === 'excel' ? new Date().toISOString() : null,
+        lastBackupAt:
+          !browserClient && sourceType === 'excel'
+            ? new Date().toISOString()
+            : null,
       },
       meta: next.meta,
     }));
@@ -122,12 +132,14 @@ export function useDashboard(
 
   const openAdd = () => {
     const draft = emptyCompanyInput();
+    editorBaseVersion.current = version;
     setEditorRecord(null);
     setDraftForRetry(draft);
     setServerError(null);
   };
 
   const openEdit = (record: CompanyRecord) => {
+    editorBaseVersion.current = version;
     setEditorRecord(record);
     setDraftForRetry(recordToInput(record));
     setServerError(null);
@@ -137,17 +149,20 @@ export function useDashboard(
     setBusy(true);
     setServerError(null);
     try {
+      const baseVersion = browserClient ? editorBaseVersion.current : version;
       const next = editorRecord
-        ? await patchCompany(editorRecord.id, version, input)
-        : await createCompany(version, input);
+        ? await patchCompany(editorRecord.id, baseVersion, input)
+        : await createCompany(baseVersion, input);
       updateCache(next);
       setEditorRecord(undefined);
       setLocked(false);
       setConflict(null);
       notify(
-        sourceType === 'google'
-          ? 'บันทึกลง Google Sheets แล้ว'
-          : 'บันทึกลง Excel แล้ว',
+        browserClient
+          ? 'บันทึกข้อมูลในเบราว์เซอร์แล้ว'
+          : sourceType === 'google'
+            ? 'บันทึกลง Google Sheets แล้ว'
+            : 'บันทึกลง Excel แล้ว',
       );
     } catch (error) {
       await handleError(error, input, editorRecord);
@@ -163,15 +178,17 @@ export function useDashboard(
     try {
       const next = await removeCompany(
         editorRecord.id,
-        version,
+        browserClient ? editorBaseVersion.current : version,
         confirmationName,
       );
       updateCache(next);
       setEditorRecord(undefined);
       notify(
-        sourceType === 'google'
-          ? 'ลบรายการจาก Google Sheets แล้ว'
-          : 'ลบรายการและบันทึก backup แล้ว',
+        browserClient
+          ? 'ลบรายการแล้ว'
+          : sourceType === 'google'
+            ? 'ลบรายการจาก Google Sheets แล้ว'
+            : 'ลบรายการและบันทึก backup แล้ว',
       );
     } catch (error) {
       await handleError(error, recordToInput(editorRecord), editorRecord);
@@ -212,9 +229,11 @@ export function useDashboard(
     }
     setLocked(false);
     notify(
-      sourceType === 'google'
-        ? 'ซิงก์ข้อมูลจาก Google Sheets ล่าสุดแล้ว'
-        : 'ตรวจและซิงก์ข้อมูลจาก Excel ล่าสุดแล้ว',
+      browserClient
+        ? 'อ่านข้อมูลล่าสุดจากเบราว์เซอร์แล้ว'
+        : sourceType === 'google'
+          ? 'ซิงก์ข้อมูลจาก Google Sheets ล่าสุดแล้ว'
+          : 'ตรวจและซิงก์ข้อมูลจาก Excel ล่าสุดแล้ว',
     );
   };
 
@@ -240,9 +259,11 @@ export function useDashboard(
       setShowConflictDialog(false);
       setEditorRecord(undefined);
       notify(
-        sourceType === 'google'
-          ? 'บันทึกค่าที่เลือกลง Google Sheets แล้ว'
-          : 'บันทึกค่าที่เลือกและซิงก์ลง Excel แล้ว',
+        browserClient
+          ? 'บันทึกค่าที่เลือกแล้ว'
+          : sourceType === 'google'
+            ? 'บันทึกค่าที่เลือกลง Google Sheets แล้ว'
+            : 'บันทึกค่าที่เลือกและซิงก์ลง Excel แล้ว',
       );
     } catch (error) {
       await handleError(error, merged, conflict.latestRecord);

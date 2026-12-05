@@ -9,10 +9,12 @@ export function ConflictDialog({
   draft,
   onReload,
   onClose,
+  browserStorage = false,
 }: {
   draft: unknown;
   onReload: () => void;
   onClose: () => void;
+  browserStorage?: boolean;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const primaryActionRef = useRef<HTMLButtonElement>(null);
@@ -63,7 +65,9 @@ export function ConflictDialog({
             className="font-body text-body-md text-text-secondary"
           >
             ข้อมูลถูกแก้หลังจากที่หน้านี้โหลด ระบบจึงหยุดเพื่อไม่ให้เขียนทับข้อมูลล่าสุด
-            คุณสามารถเปรียบเทียบและเลือกค่าที่ต้องการได้ในหน้าการตั้งค่า
+            {browserStorage
+              ? ' คัดลอกข้อมูลที่กรอกไว้ แล้วโหลดข้อมูลล่าสุดเพื่อแก้ไขอีกครั้ง'
+              : ' คุณสามารถเปรียบเทียบและเลือกค่าที่ต้องการได้ในหน้าการตั้งค่า'}
           </p>
 
           <div className="flex flex-wrap justify-end gap-2 pt-2">

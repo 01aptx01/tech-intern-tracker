@@ -5,10 +5,11 @@ import { companiesKey } from './use-companies';
 
 export function useExcelEvents(
   onMessage: (message: string, kind?: 'error' | 'success') => void,
-  sourceType: 'excel' | 'google',
+  sourceType: 'excel' | 'google' | null,
 ) {
   const queryClient = useQueryClient();
   useEffect(() => {
+    if (!sourceType) return;
     const events = new EventSource('/api/events');
     events.onmessage = (message) => {
       const event = JSON.parse(message.data) as {

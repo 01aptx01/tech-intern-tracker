@@ -1,5 +1,7 @@
 'use client';
 
+import type { ReactNode } from 'react';
+import type { CompaniesClient } from '@/frontend/api/companies';
 import { CompareView } from '@/frontend/components/companies/compare-view';
 import { FollowUpPanel } from './follow-up-panel';
 import { MilestonePanel } from './milestone-panel';
@@ -24,9 +26,11 @@ import { StatusCharts } from './status-chart';
 export function DashboardShell({
   initialData,
   initialTab = 'overview',
+  browser,
 }: {
   initialData: CompaniesResponse;
   initialTab?: AppTab;
+  browser?: { client: CompaniesClient; settings: ReactNode };
 }) {
   const {
     activeTab,
@@ -61,7 +65,7 @@ export function DashboardShell({
     retry,
     resolveConflict,
     setDraftForRetry,
-  } = useDashboard(initialData, initialTab);
+  } = useDashboard(initialData, initialTab, browser?.client);
 
   return (
     <div className="min-h-screen flex bg-canvas text-text-primary">
@@ -77,6 +81,7 @@ export function DashboardShell({
         lastSyncedAt={lastCheckedAt}
         hasConflict={Boolean(conflict)}
         onSync={() => void syncNow()}
+        browserStorage={Boolean(browser)}
       />
 
       {/* Main Content Area */}
@@ -215,25 +220,28 @@ export function DashboardShell({
           )}
 
           {/* TAB 3: EXCEL & SETTINGS (การตั้งค่า) */}
-          {activeTab === 'settings' && (
-            <ExcelSettingsView
-              sourceFileName={sourceFileName}
-              sourceType={sourceType}
-              sourceUrl={sourceUrl}
-              lastSyncedAt={lastCheckedAt}
-              lastBackupAt={lastBackupAt}
-              syncStatus={effectiveSyncStatus}
-              locked={locked}
-              errorMessage={sourceErrorMessage}
-              busy={busy}
-              syncing={companies.isFetching}
-              conflict={conflict}
-              onSync={() => void syncNow()}
-              onRetryLock={retry}
-              onResolveConflict={resolveConflict}
-              onDismissConflict={() => setConflict(null)}
-            />
-          )}
+          {activeTab === 'settings' &&
+            (browser ? (
+              browser.settings
+            ) : (
+              <ExcelSettingsView
+                sourceFileName={sourceFileName}
+                sourceType={sourceType}
+                sourceUrl={sourceUrl}
+                lastSyncedAt={lastCheckedAt}
+                lastBackupAt={lastBackupAt}
+                syncStatus={effectiveSyncStatus}
+                locked={locked}
+                errorMessage={sourceErrorMessage}
+                busy={busy}
+                syncing={companies.isFetching}
+                conflict={conflict}
+                onSync={() => void syncNow()}
+                onRetryLock={retry}
+                onResolveConflict={resolveConflict}
+                onDismissConflict={() => setConflict(null)}
+              />
+            ))}
         </main>
       </div>
 
@@ -262,10 +270,12 @@ export function DashboardShell({
       {showConflictDialog && conflict && (
         <ConflictDialog
           draft={conflict.draft}
+          browserStorage={Boolean(browser)}
           onReload={() => {
             setShowConflictDialog(false);
             setEditorRecord(undefined);
-            selectTab('settings');
+            if (browser) setConflict(null);
+            selectTab(browser ? 'companies' : 'settings');
           }}
           onClose={() => setShowConflictDialog(false)}
         />

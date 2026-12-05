@@ -1,12 +1,10 @@
-import { randomUUID } from "node:crypto";
-
 export class AppError extends Error {
   constructor(
     public code: string,
     message: string,
     public status = 500,
     public retryable = status >= 500 || status === 409 || status === 423,
-    public operationId = randomUUID(),
+    public operationId = globalThis.crypto.randomUUID(),
     public fieldErrors?: Record<string, string[]>,
   ) { super(message); this.name = "AppError"; }
 }
