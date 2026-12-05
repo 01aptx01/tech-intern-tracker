@@ -190,7 +190,8 @@ export function useDashboard(
   const autoSave = (input: CompanyInput) => saveEditor(input, true);
 
   const remove = async (confirmationName: string) => {
-    if (!editorRecord) return;
+    if (!editorRecord || editorSaving.current) return;
+    editorSaving.current = true;
     setBusy(true);
     setServerError(null);
     try {
@@ -211,6 +212,7 @@ export function useDashboard(
     } catch (error) {
       await handleError(error, recordToInput(editorRecord), editorRecord);
     } finally {
+      editorSaving.current = false;
       setBusy(false);
     }
   };

@@ -144,7 +144,7 @@ describe('Site account sync', () => {
         }),
       ),
     );
-    expect(updates.map(({ status }) => status).sort()).toEqual([200, 409]);
+    expect(updates.map(({ status }) => status).sort((a, b) => a - b)).toEqual([200, 409]);
     const saved = await updates.find(({ ok }) => ok)?.json();
     const read = await (
       await send('/api/companies', { account: 'one' })

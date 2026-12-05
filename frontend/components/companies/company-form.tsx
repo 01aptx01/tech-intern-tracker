@@ -90,26 +90,33 @@ export function CompanyForm({
     mode: 'onBlur',
   });
 
-  const draft = onAutoSave ? companyInputSchema.safeParse(watch()) : null;
+  const autoSaveEnabled = Boolean(onAutoSave);
+  const draft = autoSaveEnabled ? companyInputSchema.safeParse(watch()) : null;
   const draftKey = draft?.success ? JSON.stringify(draft.data) : null;
   const hasUnsavedChanges = onAutoSave
     ? draftKey !== null
       ? draftKey !== savedDraft
       : isDirty || savedDraft !== null
     : isDirty;
+  const autoSaveBlocked = locked || mutationsDisabled || autoSavePaused;
+  const saveFailed = failedDraft !== null && draftKey === failedDraft;
   const submitDisabled = busy || locked || mutationsDisabled;
-  const canAutoSave = Boolean(
-    onAutoSave &&
+  const canAutoSave =
+    autoSaveEnabled &&
     hasUnsavedChanges &&
     draftKey !== null &&
-    draftKey !== failedDraft &&
-    !submitDisabled &&
+    !saveFailed &&
+    !busy &&
     !showDeleteConfirm &&
-    !autoSavePaused,
-  );
+    !autoSaveBlocked;
 
   const saveAutomatically = useEffectEvent(async () => {
-    if (!canAutoSave || !onAutoSave || !draft?.success || savingAutomatically.current) return;
+    if (
+      !canAutoSave ||
+      !onAutoSave ||
+      !draft?.success ||
+      savingAutomatically.current
+    ) return;
     savingAutomatically.current = true;
     try {
       if (await onAutoSave(draft.data)) {
@@ -125,25 +132,38 @@ export function CompanyForm({
 
   useEffect(() => {
     if (!canAutoSave) return;
-    const timer = window.setTimeout(() => void saveAutomatically(), AUTO_SAVE_IDLE_MS);
+    const timer = window.setTimeout(
+      () => void saveAutomatically(),
+      AUTO_SAVE_IDLE_MS,
+    );
     return () => window.clearTimeout(timer);
   }, [canAutoSave, draftKey]);
 
   useEffect(() => {
     if (!canAutoSave) return;
-    const timer = window.setTimeout(() => void saveAutomatically(), AUTO_SAVE_MAX_WAIT_MS);
+    // Keep saving while valid edits restart the idle timer.
+    const timer = window.setTimeout(
+      () => void saveAutomatically(),
+      AUTO_SAVE_MAX_WAIT_MS,
+    );
     return () => window.clearTimeout(timer);
   }, [canAutoSave]);
 
   useEffect(() => {
-    if (!onAutoSave || !hasUnsavedChanges) return;
+    if (!autoSaveEnabled || !hasUnsavedChanges) return;
     const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
       event.preventDefault();
-      event.returnValue = '';
     };
     window.addEventListener('beforeunload', warnBeforeLeaving);
     return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
-  }, [onAutoSave, hasUnsavedChanges]);
+  }, [autoSaveEnabled, hasUnsavedChanges]);
+
+  useEffect(() => {
+    if (!saveFailed) return;
+    const retryWhenOnline = () => setFailedDraft(null);
+    window.addEventListener('online', retryWhenOnline);
+    return () => window.removeEventListener('online', retryWhenOnline);
+  }, [saveFailed]);
 
   const saveAndClose = (value: CompanyInput) => {
     if (onAutoSave && JSON.stringify(value) === savedDraft) {
@@ -159,7 +179,12 @@ export function CompanyForm({
       void handleSubmit(saveAndClose)();
       return;
     }
-    if (!hasUnsavedChanges || window.confirm('ละทิ้งข้อมูลที่ยังไม่ได้บันทึกหรือไม่?')) onClose();
+    if (
+      !hasUnsavedChanges ||
+      window.confirm('ละทิ้งข้อมูลที่ยังไม่ได้บันทึกหรือไม่?')
+    ) {
+      onClose();
+    }
   };
 
   useEffect(() => {
@@ -204,7 +229,7 @@ export function CompanyForm({
   const autoSaveStatus = busy
     ? 'กำลังบันทึก…'
     : hasUnsavedChanges
-      ? autoSavePaused || failedDraft === draftKey && draftKey !== null || mutationsDisabled
+      ? autoSaveBlocked || saveFailed
         ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
         : draftKey === null
           ? 'กรอกข้อมูลให้ถูกต้องเพื่อบันทึกอัตโนมัติ'
@@ -299,7 +324,7 @@ export function CompanyForm({
           {/* Form Body */}
           <form
             id="company-drawer-form"
-            onSubmit={handleSubmit(saveAndClose)}
+            onSubmit={handleSubmit(onAutoSave ? saveAndClose : onSubmit)}
             className="flex-1 flex flex-col min-h-0"
           >
             <div className="flex-1 overflow-y-auto px-4 py-6 md:p-6 flex flex-col gap-8">
@@ -877,9 +902,9 @@ export function CompanyForm({
             </div>
 
             {onAutoSave && (
-              <p role="status" className="bg-surface px-4 pt-3 text-body-md text-text-secondary md:px-6">
+              <output className="block bg-surface px-4 pt-3 text-body-md text-text-secondary md:px-6">
                 {autoSaveStatus}
-              </p>
+              </output>
             )}
 
             {/* Sticky Footer */}
