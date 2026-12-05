@@ -67,8 +67,13 @@ function fieldErrorMessage(
   return `ข้อมูลแถว ${row} ไม่ถูกต้อง: ${issues.map((issue) => `${String(issue.path[0])}: ${issue.message}`).join(', ')}`;
 }
 
-export function readWorkbookRecords(workbook: ExcelJS.Workbook) {
-  for (const sheetName of REQUIRED_SHEETS) {
+export function readWorkbookRecords(
+  workbook: ExcelJS.Workbook,
+  { requireSupportingSheets = true } = {},
+) {
+  for (const sheetName of requireSupportingSheets
+    ? REQUIRED_SHEETS
+    : [MAIN_SHEET]) {
     if (!workbook.getWorksheet(sheetName))
       throw new AppError('INVALID_WORKBOOK', `ไม่พบชีต ${sheetName}`, 500, false);
   }

@@ -7,7 +7,13 @@ import {
 import { Button } from '@/frontend/components/ui/button';
 import { Card } from '@/frontend/components/ui/card';
 import { companiesKey } from '@/frontend/hooks/use-companies';
-import { createBackup, importCompanies, readBackup } from './companies';
+import {
+  browserCompanies,
+  createBackup,
+  importCompanies,
+  readBackup,
+} from './companies';
+import { downloadFile } from './download';
 
 const themes: { value: ThemePreference; label: string }[] = [
   { value: 'light', label: 'สว่าง' },
@@ -20,22 +26,38 @@ export function BrowserSettings() {
   const { preference, setPreference } = useTheme();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
   async function downloadBackup() {
     setError('');
     try {
-      const url = URL.createObjectURL(
+      downloadFile(
         new Blob([await createBackup()], { type: 'application/json' }),
+        `intern-tracker-${new Date().toLocaleDateString('sv-SE')}.json`,
       );
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `intern-tracker-${new Date().toLocaleDateString('sv-SE')}.json`;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
       setError(error instanceof Error ? error.message : 'ดาวน์โหลดไม่สำเร็จ');
+    }
+  }
+
+  async function downloadExcel() {
+    setBusy(true);
+    setError('');
+    try {
+      const { data } = await browserCompanies.fetchCompanies();
+      const { createWorkbook } = await import('./workbook-download');
+      downloadFile(
+        await createWorkbook(data.records),
+        data.sourceFileName ?? 'intern-tracker.xlsx',
+      );
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : 'ดาวน์โหลด Excel ไม่สำเร็จ',
+      );
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -43,7 +65,7 @@ export function BrowserSettings() {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = '';
     if (!file) return;
-    setBusy(true);
+    setImporting(true);
     setNotice('');
     setError('');
     try {
@@ -60,7 +82,7 @@ export function BrowserSettings() {
     } catch (error) {
       setError(error instanceof Error ? error.message : 'นำเข้าไม่สำเร็จ');
     } finally {
-      setBusy(false);
+      setImporting(false);
     }
   }
 
@@ -76,16 +98,27 @@ export function BrowserSettings() {
           ให้ดาวน์โหลดไฟล์สำรองไว้ก่อน
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button icon="download" onClick={() => void downloadBackup()}>
+          <Button
+            icon="download"
+            disabled={busy || importing}
+            onClick={() => void downloadExcel()}
+          >
+            {busy ? 'กำลังสร้างไฟล์…' : 'ดาวน์โหลด Excel'}
+          </Button>
+          <Button
+            variant="secondary"
+            icon="download"
+            onClick={() => void downloadBackup()}
+          >
             ดาวน์โหลดไฟล์สำรอง
           </Button>
           <Button
             variant="secondary"
             icon="upload"
-            disabled={busy}
+            disabled={busy || importing}
             onClick={() => fileInput.current?.click()}
           >
-            {busy ? 'กำลังนำเข้า…' : 'นำเข้าข้อมูล'}
+            {importing ? 'กำลังนำเข้า…' : 'นำเข้าข้อมูล'}
           </Button>
           <input
             ref={fileInput}

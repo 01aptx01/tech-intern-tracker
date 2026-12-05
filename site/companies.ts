@@ -15,6 +15,7 @@ type Snapshot = {
   records: CompanyRecord[];
   version: string;
   lastModifiedAt: string;
+  workbookName?: string;
 };
 
 const emptySnapshot: Snapshot = {
@@ -45,7 +46,11 @@ async function openDatabase() {
 }
 
 async function accessSnapshot<T>(
-  change: (snapshot: Snapshot) => { records?: CompanyRecord[]; value: T },
+  change: (snapshot: Snapshot) => {
+    records?: CompanyRecord[];
+    workbookName?: string;
+    value: T;
+  },
   mode: IDBTransactionMode = 'readonly',
 ) {
   const database = await openDatabase();
@@ -59,10 +64,12 @@ async function accessSnapshot<T>(
     read.onsuccess = () => {
       const current = (read.result as Snapshot | undefined) ?? emptySnapshot;
       try {
-        const { records, value } = change(current);
+        const { records, workbookName, value } = change(current);
         const snapshot = records
           ? {
+              ...current,
               records,
+              workbookName: workbookName ?? current.workbookName,
               version: crypto.randomUUID(),
               lastModifiedAt: new Date().toISOString(),
             }
@@ -120,7 +127,14 @@ export const browserCompanies: CompaniesClient = {
   async fetchCompanies(): Promise<CompaniesResponse> {
     const { snapshot } = await accessSnapshot(() => ({ value: undefined }));
     const { data, meta } = toResponse(snapshot);
-    return { data: { ...data, syncStatus: 'synced' }, meta };
+    return {
+      data: {
+        ...data,
+        syncStatus: 'synced',
+        sourceFileName: snapshot.workbookName,
+      },
+      meta,
+    };
   },
   async createCompany(baseVersion, input) {
     const { snapshot, value: record } = await accessSnapshot((current) => {
@@ -164,6 +178,17 @@ export const browserCompanies: CompaniesClient = {
     return toResponse(snapshot);
   },
 };
+
+export async function startTracker(
+  workbookName: string,
+  records: CompanyRecord[],
+) {
+  const { value } = await accessSnapshot((current) => {
+    if (current.version) return { value: false };
+    return { records, workbookName, value: true };
+  }, 'readwrite');
+  return value;
+}
 
 const backupSchema = z
   .object({
