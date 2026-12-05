@@ -1,8 +1,8 @@
 # Tech Internship Tracker
 
-Local-first internship and cooperative-education tracker for technology roles in Thailand. The application uses one Microsoft Excel workbook as its source of truth: the website reads the workbook, writes validated changes back to it, and watches for changes made externally in Excel.
+Local-first internship and cooperative-education tracker for technology roles in Thailand. Choose a local Excel workbook or a configured Google Sheet as the source of truth.
 
-> Designed for one person on one Windows machine. There is no authentication, database, cloud storage, or multi-user merge layer.
+> Designed for one person on one Windows machine. There is no application login, database, or multi-user merge layer. Google Sheets is an optional cloud source.
 
 ## Features
 
@@ -19,7 +19,7 @@ Local-first internship and cooperative-education tracker for technology roles in
 
 - Windows 10 or 11 (supported runtime environment).
 - Node.js `>=22.13.0` and npm 10.x.
-- A valid `.xlsx` workbook following the contract below.
+- A workbook is created automatically on first use; an existing workbook must follow the contract below.
 - Microsoft Excel is optional, but must be closed while the website writes to the workbook.
 
 ## Quick start
@@ -27,24 +27,10 @@ Local-first internship and cooperative-education tracker for technology roles in
 ```powershell
 git clone https://github.com/01aptx01/tech-intern-tracker.git
 Set-Location tech-intern-tracker
-npm install
-Copy-Item .env.example .env.local
+npm ci
 ```
 
-Edit `.env.local` with absolute Windows paths:
-
-```dotenv
-EXCEL_FILE_PATH=C:\absolute\path\to\tech_internship_thailand_2569_2570.xlsx
-EXCEL_BACKUP_DIR=C:\absolute\path\to\backups
-APP_ORIGIN=http://127.0.0.1:3000
-```
-
-Validate the environment and workbook:
-
-```powershell
-npm run verify:environment
-npm run inspect:workbook
-```
+No file configuration is needed. The app creates `data/internships.xlsx` from the template when first used and does not overwrite an existing file. To use another workbook, set `EXCEL_FILE_PATH` to its absolute path in `.env.local`; `EXCEL_BACKUP_DIR` is optional.
 
 Start the local application:
 
@@ -68,10 +54,11 @@ The template includes:
 
 Recommended setup:
 
-1. Copy the template outside the repository (for example, to a private `data` folder).
-2. Rename it if desired, then set `EXCEL_FILE_PATH` and `EXCEL_BACKUP_DIR` in `.env.local`.
-3. Keep the three worksheet names, row 4, headers, and `_record_id` column unchanged.
-4. Delete or replace mock rows before adding personal application tracking data.
+1. Start the app to create your own copy automatically.
+2. Keep the three worksheet names, row 4, headers, and `_record_id` column unchanged.
+3. Delete or replace mock rows before adding personal application tracking data.
+
+For Google Sheets, follow the [connection steps in the README](../README.md#เชื่อมต่อ-google-sheets). The settings page accepts the sheet link and service-account JSON after the sheet has been created and shared.
 
 The web app is the safest place to add, edit, or delete rows because it preserves IDs, formulas, validations, formatting, and backups automatically.
 

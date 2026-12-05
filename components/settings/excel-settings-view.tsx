@@ -176,6 +176,29 @@ export function ExcelSettingsView({
   const [showFileInfo, setShowFileInfo] = useState(false);
   const [switching, setSwitching] = useState(false);
   const [sourceError, setSourceError] = useState('');
+  const [googleSetup, setGoogleSetup] = useState(false);
+  const [sheetLink, setSheetLink] = useState('');
+  const [googleKey, setGoogleKey] = useState('');
+  const [serviceEmail, setServiceEmail] = useState('');
+  const connectGoogle = async () => {
+    setSwitching(true);
+    setSourceError('');
+    try {
+      const response = await fetch('/api/source/google', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'tech-intern-tracker' },
+        body: JSON.stringify({ spreadsheet: sheetLink, credentials: googleKey }),
+      });
+      if (!response.ok) {
+        const body = await response.json() as { error?: { message?: string } };
+        throw new Error(body.error?.message || 'เชื่อมต่อไม่สำเร็จ');
+      }
+      window.location.reload();
+    } catch (error) {
+      setSourceError(error instanceof Error ? error.message : 'เชื่อมต่อไม่สำเร็จ');
+      setSwitching(false);
+    }
+  };
   const switchSource = async (source: 'excel' | 'google') => {
     if (source === sourceType) return;
     setSwitching(true);
@@ -299,7 +322,45 @@ export function ExcelSettingsView({
           >
             Google Sheets{sourceType === 'google' ? ' · ใช้อยู่' : ''}
           </Button>
+          <Button variant="secondary" disabled={switching || busy} onClick={() => setGoogleSetup(!googleSetup)}>
+            ตั้งค่า Google Sheets
+          </Button>
         </div>
+        {googleSetup && (
+          <div className="flex flex-col gap-3 rounded-[8px] border border-border p-4">
+            <ol className="list-decimal list-inside text-sm text-text-secondary flex flex-col gap-1">
+              <li>ดาวน์โหลด Excel แล้วอัปโหลดไปยัง Google Drive และบันทึกเป็น Google Sheets</li>
+              <li>สร้าง service account และเปิด Google Sheets API ตาม <a className="text-accent underline" href="https://developers.google.com/workspace/guides/create-credentials" target="_blank" rel="noopener noreferrer">คู่มือ Google</a></li>
+              <li>เลือกไฟล์ JSON ด้านล่าง แล้วแชร์ชีตให้อีเมล service account ด้วยสิทธิ์ Editor</li>
+              <li>วางลิงก์ชีต แล้วกดเชื่อมต่อ</li>
+            </ol>
+            <a href="/api/excel" download className="text-accent underline">ดาวน์โหลด Excel เพื่อนำเข้า Google Sheets</a>
+            <label className="flex flex-col gap-1 text-sm">
+              ลิงก์ Google Sheets หรือ Spreadsheet ID
+              <input className="rounded border border-border bg-canvas p-2 text-text-primary" value={sheetLink} onChange={(event) => setSheetLink(event.target.value)} />
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              ไฟล์ service account JSON
+              <input type="file" accept=".json,application/json" onChange={(event) => {
+                const file = event.target.files?.[0];
+                setGoogleKey('');
+                setServiceEmail('');
+                setSourceError('');
+                if (file && file.size <= 100_000) void file.text().then((content) => {
+                  try {
+                    const key = JSON.parse(content) as { client_email?: unknown; private_key?: unknown } | null;
+                    if (!key || typeof key.client_email !== 'string' || typeof key.private_key !== 'string') throw new Error();
+                    setServiceEmail(key.client_email);
+                    setGoogleKey(content);
+                  } catch { setSourceError('ไฟล์นี้ไม่ใช่ service account JSON ที่ถูกต้อง'); }
+                }).catch(() => setSourceError('อ่านไฟล์ JSON ไม่สำเร็จ'));
+                else if (file) setSourceError('ไฟล์ JSON มีขนาดใหญ่เกินไป');
+              }} />
+            </label>
+            {serviceEmail && <p className="text-sm text-text-secondary">แชร์ชีตให้: <strong className="text-text-primary break-all">{serviceEmail}</strong></p>}
+            <Button variant="primary" disabled={switching || !sheetLink || !googleKey} onClick={() => void connectGoogle()}>เชื่อมต่อและใช้งาน</Button>
+          </div>
+        )}
         {sourceError && (
           <p role="alert" className="text-danger">
             {sourceError}
@@ -460,7 +521,7 @@ export function ExcelSettingsView({
                     size={18}
                     className="hidden lg:inline-block"
                   />
-                  <span>เลือกไฟล์</span>
+                  <span>ตำแหน่งไฟล์</span>
                 </Button>
 
                 <a
@@ -484,7 +545,7 @@ export function ExcelSettingsView({
                   การเปลี่ยนตำแหน่งไฟล์ Excel ในเครื่อง
                 </span>
                 <span>
-                  แอปนี้เชื่อมต่อกับไฟล์ในเครื่องผ่านตัวแปรสภาพแวดล้อม{' '}
+                  ค่าเริ่มต้นอยู่ที่ data/internships.xlsx หากต้องการใช้ไฟล์อื่น กำหนด{' '}
                   <code className="px-1 py-0.5 rounded bg-surface-subtle text-text-primary">
                     EXCEL_FILE_PATH
                   </code>{' '}

@@ -74,7 +74,7 @@ Tech Intern Tracker เป็นเว็บแอปสำหรับจัด
 ### สิ่งที่ต้องมี
 
 - Windows 10 หรือ 11 และ Node.js **22.13.0 ขึ้นไป** พร้อม npm
-- ไฟล์ `.xlsx` ที่ตรงตาม [โครงสร้าง workbook](docs/guide.md#excel-workbook-contract) หรือใช้ template ที่ให้มา
+- แอปสร้างไฟล์ Excel จาก template ให้โดยอัตโนมัติเมื่อเปิดใช้งานครั้งแรก
 - Microsoft Excel เป็นตัวเลือกเสริม; ปิดไฟล์ใน Excel ก่อนให้แอปเขียนข้อมูล หากไฟล์ถูกล็อก
 
 ### ติดตั้งและเปิดแอป
@@ -85,26 +85,15 @@ Tech Intern Tracker เป็นเว็บแอปสำหรับจัด
 git clone https://github.com/01aptx01/tech-intern-tracker.git
 Set-Location tech-intern-tracker
 npm ci
-Copy-Item .env.example .env.local
 ```
 
-คัดลอก [workbook ตัวอย่าง](templates/tech-internship-tracker-template.xlsx) ไปยังที่เก็บข้อมูลส่วนตัวนอก repository แล้วแก้ `.env.local` ให้ชี้ไปยังไฟล์สำเนาด้วย **absolute path**:
-
-```dotenv
-EXCEL_FILE_PATH=C:\absolute\path\to\internships.xlsx
-EXCEL_BACKUP_DIR=C:\absolute\path\to\backups
-APP_ORIGIN=http://127.0.0.1:3000
-```
-
-หากไม่กำหนด `EXCEL_BACKUP_DIR` ระบบใช้โฟลเดอร์ `backups` ข้างไฟล์ workbook จากนั้นตรวจการตั้งค่าและเริ่มเซิร์ฟเวอร์:
+เริ่มแอปได้ทันที โดยไม่ต้องตั้งค่าไฟล์:
 
 ```powershell
-npm run verify:environment
-npm run inspect:workbook
 npm run dev
 ```
 
-เปิด [http://127.0.0.1:3000](http://127.0.0.1:3000) ในเบราว์เซอร์ Template มีข้อมูลจำลองสำหรับทดลอง ควรแทนที่ด้วยข้อมูลของตนเองก่อนใช้งานจริง
+เปิด [http://127.0.0.1:3000](http://127.0.0.1:3000) แอปจะสร้าง `data/internships.xlsx` จาก template โดยไม่เขียนทับไฟล์ที่มีอยู่ และสำรองไว้ใน `data/backups` Template มีข้อมูลจำลองสำหรับทดลอง ควรแทนที่ด้วยข้อมูลของตนเองก่อนใช้งานจริง หากต้องการใช้ไฟล์ที่มีอยู่ สามารถกำหนด `EXCEL_FILE_PATH` เป็น absolute path ใน `.env.local` ได้
 
 ## เชื่อมต่อ Google Sheets
 
@@ -113,15 +102,7 @@ Google Sheets เป็นแหล่งข้อมูลอีกชุดห
 1. เปิด [Google Cloud Console](https://console.cloud.google.com/), เปิด Google Sheets API และสร้าง service account พร้อมไฟล์ JSON key ตาม [คู่มือสร้าง credentials ของ Google](https://developers.google.com/workspace/guides/create-credentials) เก็บ JSON ไว้นอก repository และอย่าแชร์หรือ commit ไฟล์นี้
 2. เริ่มแอปด้วย Excel ตามขั้นตอนข้างต้น แล้วดาวน์โหลด workbook จากหน้าการตั้งค่า นำไฟล์ขึ้น Google Drive และเปิดเป็น **Google Sheets** เพื่อสร้างชีตต้นแบบที่มีหัวตารางและ `_record_id` ถูกต้อง ชื่อแท็บเริ่มต้นคือ `บริษัทฝึกงาน` อย่าลบหรือแก้คอลัมน์ `_record_id`
 3. ใน Google Sheets กดแชร์ให้ **อีเมล service account** จากไฟล์ JSON โดยมีสิทธิ์ Editor จากนั้นคัดลอก spreadsheet ID จาก URL ระหว่าง `/d/` กับ `/edit`
-4. เพิ่มค่าใน `.env.local` โดยใช้ absolute path ของ JSON บนเครื่อง แล้วรีสตาร์ทแอป:
-
-```dotenv
-GOOGLE_SHEETS_SPREADSHEET_ID=spreadsheet_id
-GOOGLE_SHEETS_TAB_NAME=บริษัทฝึกงาน
-GOOGLE_SERVICE_ACCOUNT_KEY_FILE=C:\absolute\path\to\service-account.json
-```
-
-5. ไปที่ **ข้อมูลและการตั้งค่า → แหล่งข้อมูล → Google Sheets** แอปจะตรวจการเชื่อมต่อและโครงสร้างก่อนสลับ การเลือกถูกเก็บใน `data/source.json` บนเครื่อง หากต้องการเริ่มจาก Google Sheets โดยตรงตั้ง `TRACKER_DATA_SOURCE=google` เมื่อยังไม่มีตัวเลือกที่บันทึกไว้ หากตั้งค่าผิดจนเปิดแอปไม่ได้ ให้แก้ `.env.local` หรือแก้/ลบ `data/source.json` แล้วเริ่มใหม่
+4. ไปที่ **การตั้งค่า → ตั้งค่า Google Sheets** วางลิงก์ชีต เลือกไฟล์ JSON แล้วกด **เชื่อมต่อและใช้งาน** แอปจะตรวจการเชื่อมต่อก่อนสลับ และเก็บไฟล์กุญแจกับการตั้งค่าในโฟลเดอร์ `data` บนเครื่อง อย่าแชร์โฟลเดอร์นี้ สามารถใช้ตัวแปรใน `.env.local` แบบเดิมได้เช่นกัน
 
 **การเพิ่มข้อมูลและซิงก์:** เพิ่มบริษัทผ่านหน้าเว็บเพื่อให้แอปสร้าง `_record_id` ที่ไม่ซ้ำ แล้วแก้รายละเอียดได้ทั้งในเว็บและชีต หากเพิ่มแถวโดยตรงในชีต ต้องระบุชื่อบริษัทและ `_record_id` แบบ UUID ที่ถูกต้องและไม่ซ้ำ มิเช่นนั้นแอปจะอ่านชีตไม่สำเร็จ กด **ซิงก์ตอนนี้** เมื่อต้องการดึงการแก้ไขล่าสุด
 

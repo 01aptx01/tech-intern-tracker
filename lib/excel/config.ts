@@ -5,11 +5,19 @@ import { AppError } from "@/lib/api/errors";
 export interface ExcelConfig { filePath: string; backupDir: string; appOrigin: string; }
 
 export function getExcelConfig(): ExcelConfig {
-  const filePath = process.env.EXCEL_FILE_PATH;
-  if (!filePath) throw new AppError("INVALID_WORKBOOK", "ยังไม่ได้ตั้งค่า EXCEL_FILE_PATH", 500, false);
+  const configuredPath = process.env.EXCEL_FILE_PATH?.trim();
+  const filePath = configuredPath || path.join(process.cwd(), 'data', 'internships.xlsx');
+  if (!configuredPath) {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
+    try {
+      fs.copyFileSync(path.join(process.cwd(), 'templates', 'tech-internship-tracker-template.xlsx'), filePath, fs.constants.COPYFILE_EXCL);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+  }
   if (!path.isAbsolute(filePath)) throw new AppError("INVALID_WORKBOOK", "EXCEL_FILE_PATH ต้องเป็น absolute path", 500, false);
   if (path.extname(filePath).toLowerCase() !== ".xlsx") throw new AppError("INVALID_WORKBOOK", "EXCEL_FILE_PATH ต้องชี้ไปยังไฟล์ .xlsx", 500, false);
-  if (!fs.existsSync(filePath)) throw new AppError("WORKBOOK_NOT_FOUND", "ไม่พบไฟล์ Excel ที่กำหนด", 404, false);
+  if (!fs.existsSync(/*turbopackIgnore: true*/ filePath)) throw new AppError("WORKBOOK_NOT_FOUND", "ไม่พบไฟล์ Excel ที่กำหนด", 404, false);
   return {
     filePath,
     backupDir: process.env.EXCEL_BACKUP_DIR || path.join(path.dirname(filePath), "backups"),

@@ -321,6 +321,13 @@ export class SheetsRepository {
   }
 }
 let singleton: SheetsRepository | undefined;
+let singletonConfig = '';
 export function getSheetsRepository() {
-  return (singleton ??= new SheetsRepository(getSheetsConfig()));
+  const config = getSheetsConfig();
+  const key = JSON.stringify(config);
+  if (!singleton || key !== singletonConfig) {
+    singleton = new SheetsRepository(config);
+    singletonConfig = key;
+  }
+  return singleton;
 }

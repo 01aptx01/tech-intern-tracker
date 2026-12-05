@@ -1,5 +1,6 @@
 import { createSign } from 'node:crypto';
 import fs from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AppError } from '@/lib/api/errors';
 
@@ -9,9 +10,13 @@ export interface SheetsConfig {
   credentialsPath: string;
 }
 export function getSheetsConfig(): SheetsConfig {
-  const spreadsheetId = process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim() ?? '';
+  let saved: Partial<SheetsConfig> = {};
+  try {
+    saved = JSON.parse(readFileSync(path.join(process.cwd(), 'data', 'google.json'), 'utf8')) as Partial<SheetsConfig>;
+  } catch { /* Environment variables remain available for existing installations. */ }
+  const spreadsheetId = saved.spreadsheetId || process.env.GOOGLE_SHEETS_SPREADSHEET_ID?.trim() || '';
   const credentialsPath =
-    process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE?.trim() ?? '';
+    saved.credentialsPath || process.env.GOOGLE_SERVICE_ACCOUNT_KEY_FILE?.trim() || '';
   if (
     !/^[A-Za-z0-9_-]{10,}$/.test(spreadsheetId) ||
     !credentialsPath ||
@@ -25,7 +30,7 @@ export function getSheetsConfig(): SheetsConfig {
     );
   return {
     spreadsheetId,
-    sheetName: process.env.GOOGLE_SHEETS_TAB_NAME?.trim() || 'บริษัทฝึกงาน',
+    sheetName: saved.sheetName || process.env.GOOGLE_SHEETS_TAB_NAME?.trim() || 'บริษัทฝึกงาน',
     credentialsPath,
   };
 }
