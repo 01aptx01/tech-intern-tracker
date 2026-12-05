@@ -31,13 +31,15 @@ export function useDashboard(
   const queryClient = useQueryClient();
   const { fetchCompanies, createCompany, patchCompany, removeCompany } =
     siteClient ?? httpCompanies;
-  const companies = useCompanies(initialData, fetchCompanies);
+  const cloudSync = siteStorage === 'cloud';
+  const companies = useCompanies(initialData, fetchCompanies, cloudSync);
 
   const [activeTab, setActiveTab] = useState<AppTab>(initialTab);
   const [editorRecord, setEditorRecord] = useState<
     CompanyRecord | null | undefined
   >(undefined);
   const editorBaseVersion = useRef('');
+  const editorSaving = useRef(false);
   const [busy, setBusy] = useState(false);
   const [locked, setLocked] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -76,10 +78,11 @@ export function useDashboard(
   useExcelEvents(notify, siteClient ? null : sourceType);
   const lastBackupAt = response.data.lastBackupAt ?? null;
 
-  const updateCache = (next: {
+  const updateCache = async (next: {
     data: { records: CompanyRecord[]; total: number };
     meta: { version: string; lastModifiedAt: string };
   }) => {
+    if (cloudSync) await queryClient.cancelQueries({ queryKey: companiesKey });
     queryClient.setQueryData<CompaniesResponse>(companiesKey, (prev) => ({
       data: {
         records: next.data.records,
@@ -105,7 +108,7 @@ export function useDashboard(
     const api = error instanceof ClientApiError ? error : null;
     if (api?.detail.code === 'VERSION_CONFLICT') {
       const effectiveDraft = draft ?? emptyCompanyInput();
-      const refreshed = await companies.refetch({ cancelRefetch: false });
+      const refreshed = await companies.refetch({ cancelRefetch: cloudSync });
       const latestRecords = refreshed.data?.data.records ?? records;
       const latestRecord = targetRecord
         ? (latestRecords.find((r) => r.id === targetRecord.id) ?? null)
@@ -146,7 +149,9 @@ export function useDashboard(
     setServerError(null);
   };
 
-  const submit = async (input: CompanyInput) => {
+  const saveEditor = async (input: CompanyInput, keepOpen: boolean) => {
+    if (editorSaving.current) return false;
+    editorSaving.current = true;
     setBusy(true);
     setServerError(null);
     try {
@@ -154,12 +159,14 @@ export function useDashboard(
       const next = editorRecord
         ? await patchCompany(editorRecord.id, baseVersion, input)
         : await createCompany(baseVersion, input);
-      updateCache(next);
-      setEditorRecord(undefined);
+      await updateCache(next);
+      editorBaseVersion.current = next.meta.version;
+      setEditorRecord(keepOpen ? next.data.record : undefined);
       setLocked(false);
       setConflict(null);
+      if (keepOpen) return true;
       notify(
-        siteStorage === 'cloud'
+        cloudSync
           ? 'บันทึกและซิงก์ข้อมูลแล้ว'
           : siteClient
             ? 'บันทึกข้อมูลในเบราว์เซอร์แล้ว'
@@ -167,12 +174,20 @@ export function useDashboard(
               ? 'บันทึกลง Google Sheets แล้ว'
               : 'บันทึกลง Excel แล้ว',
       );
+      return true;
     } catch (error) {
       await handleError(error, input, editorRecord);
+      return false;
     } finally {
+      editorSaving.current = false;
       setBusy(false);
     }
   };
+
+  const submit = async (input: CompanyInput) => {
+    await saveEditor(input, false);
+  };
+  const autoSave = (input: CompanyInput) => saveEditor(input, true);
 
   const remove = async (confirmationName: string) => {
     if (!editorRecord) return;
@@ -184,7 +199,7 @@ export function useDashboard(
         siteClient ? editorBaseVersion.current : version,
         confirmationName,
       );
-      updateCache(next);
+      await updateCache(next);
       setEditorRecord(undefined);
       notify(
         siteClient
@@ -205,7 +220,7 @@ export function useDashboard(
       const next = await patchCompany(record.id, version, {
         userStatus: status,
       });
-      updateCache(next);
+      await updateCache(next);
       const label = status ?? 'ยังไม่สมัคร';
       notify(`อัปเดตสถานะเป็น “${label}” แล้ว`);
     } catch (error) {
@@ -232,7 +247,7 @@ export function useDashboard(
     }
     setLocked(false);
     notify(
-      siteStorage === 'cloud'
+      cloudSync
         ? 'ซิงก์ข้อมูลล่าสุดแล้ว'
         : siteClient
           ? 'อ่านข้อมูลล่าสุดจากเบราว์เซอร์แล้ว'
@@ -259,7 +274,7 @@ export function useDashboard(
       const next = conflict.recordId
         ? await patchCompany(conflict.recordId, latestVersion, merged)
         : await createCompany(latestVersion, merged);
-      updateCache(next);
+      await updateCache(next);
       setConflict(null);
       setShowConflictDialog(false);
       setEditorRecord(undefined);
@@ -311,6 +326,7 @@ export function useDashboard(
     openAdd,
     openEdit,
     submit,
+    autoSave,
     remove,
     quickStatus,
     syncNow,

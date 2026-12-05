@@ -71,7 +71,7 @@ function AccountControls({
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-4 py-2">
       <div className="min-w-0">
         <p className="font-label text-label-md text-text-primary">
-          {account ? 'ซิงก์ข้ามเครื่อง' : 'เก็บข้อมูลในเบราว์เซอร์'}
+          {account ? 'ซิงก์อัตโนมัติทุก 1 นาที' : 'เก็บข้อมูลในเบราว์เซอร์'}
         </p>
         <p className="wrap-break-word text-body-md text-text-secondary">
           {account?.email ?? 'เข้าสู่ระบบเพื่อใช้ข้อมูลเดียวกันบนทุกเครื่อง'}

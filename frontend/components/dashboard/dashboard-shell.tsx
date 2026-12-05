@@ -64,6 +64,7 @@ export function DashboardShell({
     openAdd,
     openEdit,
     submit,
+    autoSave,
     remove,
     quickStatus,
     syncNow,
@@ -267,6 +268,8 @@ export function DashboardShell({
           mutationsDisabled={syncStatus === 'error'}
           serverError={serverError}
           onSubmit={submit}
+          onAutoSave={site?.storage === 'cloud' ? autoSave : undefined}
+          autoSavePaused={Boolean(conflict)}
           onDelete={remove}
           onDraftChange={setDraftForRetry}
           onClose={() => setEditorRecord(undefined)}

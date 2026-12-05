@@ -1,7 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
 import { Button } from '@/frontend/components/ui/button';
@@ -33,12 +33,17 @@ export interface CompanyFormProps {
   locked: boolean;
   mutationsDisabled: boolean;
   onSubmit: (value: CompanyInput) => Promise<void>;
+  onAutoSave?: (value: CompanyInput) => Promise<boolean>;
+  autoSavePaused?: boolean;
   onDelete: (confirmationName: string) => Promise<void>;
   onDraftChange: (value: CompanyInput) => void;
   onClose: () => void;
 }
 
 type FormInput = z.input<typeof companyInputSchema>;
+
+const AUTO_SAVE_IDLE_MS = 2_000;
+const AUTO_SAVE_MAX_WAIT_MS = 15_000;
 
 export function CompanyForm({
   record,
@@ -48,18 +53,28 @@ export function CompanyForm({
   locked,
   mutationsDisabled,
   onSubmit,
+  onAutoSave,
+  autoSavePaused = false,
   onDelete,
   onDraftChange,
   onClose,
 }: CompanyFormProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
+  const savingAutomatically = useRef(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [confirmationName, setConfirmationName] = useState('');
   const [showMoreFields, setShowMoreFields] = useState(false);
   const [techRolesText, setTechRolesText] = useState(() =>
     initialValues.techRoles.join('; '),
   );
+
+  const [savedDraft, setSavedDraft] = useState(() => {
+    if (!onAutoSave) return null;
+    const result = companyInputSchema.safeParse(initialValues);
+    return result.success ? JSON.stringify(result.data) : null;
+  });
+  const [failedDraft, setFailedDraft] = useState<string | null>(null);
 
   useDocumentScrollLock(true);
 
@@ -75,10 +90,76 @@ export function CompanyForm({
     mode: 'onBlur',
   });
 
-  const attemptClose = () => {
-    if (!busy && (!isDirty || window.confirm('ละทิ้งข้อมูลที่แก้ไขหรือไม่?'))) {
-      onClose();
+  const draft = onAutoSave ? companyInputSchema.safeParse(watch()) : null;
+  const draftKey = draft?.success ? JSON.stringify(draft.data) : null;
+  const hasUnsavedChanges = onAutoSave
+    ? draftKey !== null
+      ? draftKey !== savedDraft
+      : isDirty || savedDraft !== null
+    : isDirty;
+  const submitDisabled = busy || locked || mutationsDisabled;
+  const canAutoSave = Boolean(
+    onAutoSave &&
+    hasUnsavedChanges &&
+    draftKey !== null &&
+    draftKey !== failedDraft &&
+    !submitDisabled &&
+    !showDeleteConfirm &&
+    !autoSavePaused,
+  );
+
+  const saveAutomatically = useEffectEvent(async () => {
+    if (!canAutoSave || !onAutoSave || !draft?.success || savingAutomatically.current) return;
+    savingAutomatically.current = true;
+    try {
+      if (await onAutoSave(draft.data)) {
+        setSavedDraft(draftKey);
+        setFailedDraft(null);
+      } else {
+        setFailedDraft(draftKey);
+      }
+    } finally {
+      savingAutomatically.current = false;
     }
+  });
+
+  useEffect(() => {
+    if (!canAutoSave) return;
+    const timer = window.setTimeout(() => void saveAutomatically(), AUTO_SAVE_IDLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [canAutoSave, draftKey]);
+
+  useEffect(() => {
+    if (!canAutoSave) return;
+    const timer = window.setTimeout(() => void saveAutomatically(), AUTO_SAVE_MAX_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [canAutoSave]);
+
+  useEffect(() => {
+    if (!onAutoSave || !hasUnsavedChanges) return;
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warnBeforeLeaving);
+    return () => window.removeEventListener('beforeunload', warnBeforeLeaving);
+  }, [onAutoSave, hasUnsavedChanges]);
+
+  const saveAndClose = (value: CompanyInput) => {
+    if (onAutoSave && JSON.stringify(value) === savedDraft) {
+      onClose();
+      return;
+    }
+    return onSubmit(value);
+  };
+
+  const attemptClose = () => {
+    if (busy || savingAutomatically.current) return;
+    if (canAutoSave) {
+      void handleSubmit(saveAndClose)();
+      return;
+    }
+    if (!hasUnsavedChanges || window.confirm('ละทิ้งข้อมูลที่ยังไม่ได้บันทึกหรือไม่?')) onClose();
   };
 
   useEffect(() => {
@@ -120,7 +201,17 @@ export function CompanyForm({
 
   const isEditing = Boolean(record);
   const titleText = record ? record.companyName : 'เพิ่มบริษัทใหม่';
-  const submitDisabled = busy || locked || mutationsDisabled;
+  const autoSaveStatus = busy
+    ? 'กำลังบันทึก…'
+    : hasUnsavedChanges
+      ? autoSavePaused || failedDraft === draftKey && draftKey !== null || mutationsDisabled
+        ? 'มีการแก้ไขที่ยังไม่ได้บันทึก'
+        : draftKey === null
+          ? 'กรอกข้อมูลให้ถูกต้องเพื่อบันทึกอัตโนมัติ'
+          : 'รอบันทึกอัตโนมัติ…'
+      : savedDraft
+        ? 'บันทึกและซิงก์ข้อมูลแล้ว'
+        : 'เปิดการบันทึกอัตโนมัติ';
 
   return (
     <dialog
@@ -208,7 +299,7 @@ export function CompanyForm({
           {/* Form Body */}
           <form
             id="company-drawer-form"
-            onSubmit={handleSubmit(onSubmit)}
+            onSubmit={handleSubmit(saveAndClose)}
             className="flex-1 flex flex-col min-h-0"
           >
             <div className="flex-1 overflow-y-auto px-4 py-6 md:p-6 flex flex-col gap-8">
@@ -785,6 +876,12 @@ export function CompanyForm({
               )}
             </div>
 
+            {onAutoSave && (
+              <p role="status" className="bg-surface px-4 pt-3 text-body-md text-text-secondary md:px-6">
+                {autoSaveStatus}
+              </p>
+            )}
+
             {/* Sticky Footer */}
             <footer className="p-4 md:p-6 border-t border-border bg-surface flex items-center md:justify-end gap-2 shrink-0">
               <Button
@@ -793,7 +890,7 @@ export function CompanyForm({
                 onClick={attemptClose}
                 className="flex-1 md:flex-none"
               >
-                ยกเลิก
+                {onAutoSave ? 'ปิด' : 'ยกเลิก'}
               </Button>
               <Button
                 type="submit"
