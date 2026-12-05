@@ -1,6 +1,21 @@
+<div align="center">
+
 # Tech Intern Tracker
 
-เว็บภาษาไทยสำหรับติดตามการสมัครฝึกงานและสหกิจสายเทค เก็บรายชื่อบริษัท ตำแหน่งที่สนใจ กำหนดส่ง วันสัมภาษณ์ และสิ่งที่ต้องทำต่อไว้ใน Excel หรือ Google Sheets
+เว็บภาษาไทยสำหรับติดตามการสมัครฝึกงานและสหกิจสายเทค<br>
+รวมรายชื่อบริษัท ตำแหน่ง กำหนดส่ง และความคืบหน้าไว้ใน Excel หรือ Google Sheets
+
+[![Next.js](https://img.shields.io/badge/Next.js-000000?style=flat-square&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
+[![React](https://img.shields.io/badge/React-20232A?style=flat-square&logo=react&logoColor=61DAFB)](https://react.dev/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Node.js](https://img.shields.io/badge/Node.js-22.13%2B-5FA04E?style=flat-square&logo=nodedotjs&logoColor=white)](https://nodejs.org/)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)](https://tailwindcss.com/)
+[![Google Sheets](https://img.shields.io/badge/Google_Sheets-34A853?style=flat-square&logo=googlesheets&logoColor=white)](https://www.google.com/sheets/about/)
+[![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white)](https://vitest.dev/)
+
+[เริ่มใช้งาน](#เริ่มใช้งาน) · [เชื่อมต่อ Google Sheets](#เชื่อมต่อ-google-sheets) · [ภาพหน้าจอ](docs/screenshots/README.md) · [สำหรับนักพัฒนา](#สำหรับนักพัฒนา)
+
+</div>
 
 แอปออกแบบให้ใช้คนเดียวบนเครื่องตัวเอง เปิดผ่าน `127.0.0.1` โดยไม่ต้องสร้างบัญชีในแอป
 
