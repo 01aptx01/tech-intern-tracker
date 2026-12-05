@@ -25,11 +25,12 @@ type ToastMessage = { message: string; kind: 'success' | 'error' } | null;
 export function useDashboard(
   initialData: CompaniesResponse,
   initialTab: AppTab,
-  browserClient?: CompaniesClient,
+  siteClient?: CompaniesClient,
+  siteStorage?: 'browser' | 'cloud',
 ) {
   const queryClient = useQueryClient();
   const { fetchCompanies, createCompany, patchCompany, removeCompany } =
-    browserClient ?? httpCompanies;
+    siteClient ?? httpCompanies;
   const companies = useCompanies(initialData, fetchCompanies);
 
   const [activeTab, setActiveTab] = useState<AppTab>(initialTab);
@@ -72,7 +73,7 @@ export function useDashboard(
   const sourceFileName = response.data.sourceFileName ?? 'internships.xlsx';
   const sourceType = response.data.sourceType ?? 'excel';
   const sourceUrl = response.data.sourceUrl;
-  useExcelEvents(notify, browserClient ? null : sourceType);
+  useExcelEvents(notify, siteClient ? null : sourceType);
   const lastBackupAt = response.data.lastBackupAt ?? null;
 
   const updateCache = (next: {
@@ -88,7 +89,7 @@ export function useDashboard(
         sourceType: prev?.data.sourceType ?? sourceType,
         sourceUrl: prev?.data.sourceUrl ?? sourceUrl,
         lastBackupAt:
-          !browserClient && sourceType === 'excel'
+          !siteClient && sourceType === 'excel'
             ? new Date().toISOString()
             : null,
       },
@@ -149,7 +150,7 @@ export function useDashboard(
     setBusy(true);
     setServerError(null);
     try {
-      const baseVersion = browserClient ? editorBaseVersion.current : version;
+      const baseVersion = siteClient ? editorBaseVersion.current : version;
       const next = editorRecord
         ? await patchCompany(editorRecord.id, baseVersion, input)
         : await createCompany(baseVersion, input);
@@ -158,11 +159,13 @@ export function useDashboard(
       setLocked(false);
       setConflict(null);
       notify(
-        browserClient
-          ? 'บันทึกข้อมูลในเบราว์เซอร์แล้ว'
-          : sourceType === 'google'
-            ? 'บันทึกลง Google Sheets แล้ว'
-            : 'บันทึกลง Excel แล้ว',
+        siteStorage === 'cloud'
+          ? 'บันทึกและซิงก์ข้อมูลแล้ว'
+          : siteClient
+            ? 'บันทึกข้อมูลในเบราว์เซอร์แล้ว'
+            : sourceType === 'google'
+              ? 'บันทึกลง Google Sheets แล้ว'
+              : 'บันทึกลง Excel แล้ว',
       );
     } catch (error) {
       await handleError(error, input, editorRecord);
@@ -178,13 +181,13 @@ export function useDashboard(
     try {
       const next = await removeCompany(
         editorRecord.id,
-        browserClient ? editorBaseVersion.current : version,
+        siteClient ? editorBaseVersion.current : version,
         confirmationName,
       );
       updateCache(next);
       setEditorRecord(undefined);
       notify(
-        browserClient
+        siteClient
           ? 'ลบรายการแล้ว'
           : sourceType === 'google'
             ? 'ลบรายการจาก Google Sheets แล้ว'
@@ -229,11 +232,13 @@ export function useDashboard(
     }
     setLocked(false);
     notify(
-      browserClient
-        ? 'อ่านข้อมูลล่าสุดจากเบราว์เซอร์แล้ว'
-        : sourceType === 'google'
-          ? 'ซิงก์ข้อมูลจาก Google Sheets ล่าสุดแล้ว'
-          : 'ตรวจและซิงก์ข้อมูลจาก Excel ล่าสุดแล้ว',
+      siteStorage === 'cloud'
+        ? 'ซิงก์ข้อมูลล่าสุดแล้ว'
+        : siteClient
+          ? 'อ่านข้อมูลล่าสุดจากเบราว์เซอร์แล้ว'
+          : sourceType === 'google'
+            ? 'ซิงก์ข้อมูลจาก Google Sheets ล่าสุดแล้ว'
+            : 'ตรวจและซิงก์ข้อมูลจาก Excel ล่าสุดแล้ว',
     );
   };
 
@@ -259,7 +264,7 @@ export function useDashboard(
       setShowConflictDialog(false);
       setEditorRecord(undefined);
       notify(
-        browserClient
+        siteClient
           ? 'บันทึกค่าที่เลือกแล้ว'
           : sourceType === 'google'
             ? 'บันทึกค่าที่เลือกลง Google Sheets แล้ว'

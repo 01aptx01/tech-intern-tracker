@@ -7,6 +7,7 @@ import {
 import { Button } from '@/frontend/components/ui/button';
 import { Card } from '@/frontend/components/ui/card';
 import { TextInput } from '@/frontend/components/ui/input';
+import type { CompaniesClient } from '@/frontend/api/companies';
 import { companiesKey } from '@/frontend/hooks/use-companies';
 import type { CompanyRecord } from '@/shared/types/company';
 import {
@@ -16,6 +17,7 @@ import {
   readBackup,
 } from './companies';
 import { downloadFile } from './download';
+import { localTrackerId } from './account';
 
 const themes: { value: ThemePreference; label: string }[] = [
   { value: 'light', label: 'สว่าง' },
@@ -23,12 +25,20 @@ const themes: { value: ThemePreference; label: string }[] = [
   { value: 'system', label: 'ตามระบบ' },
 ];
 
-export function BrowserSettings() {
+interface CloudSettings {
+  client: CompaniesClient;
+  importRecords: (records: CompanyRecord[], browserId?: string) => ReturnType<typeof importCompanies>;
+  hasBrowserRecords: boolean;
+  onBrowserImported: () => void;
+}
+
+export function TrackerSettings({ cloud }: { cloud?: CloudSettings }) {
+  const client = cloud?.client ?? browserCompanies;
   const queryClient = useQueryClient();
   const { preference, setPreference } = useTheme();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [importing, setImporting] = useState<'file' | 'sheet'>();
+  const [importing, setImporting] = useState<'file' | 'sheet' | 'browser'>();
   const [showSheetForm, setShowSheetForm] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
@@ -37,7 +47,7 @@ export function BrowserSettings() {
     setError('');
     try {
       downloadFile(
-        new Blob([await createBackup()], { type: 'application/json' }),
+        new Blob([await createBackup(client)], { type: 'application/json' }),
         `intern-tracker-${new Date().toLocaleDateString('sv-SE')}.json`,
       );
     } catch (error) {
@@ -49,7 +59,7 @@ export function BrowserSettings() {
     setBusy(true);
     setError('');
     try {
-      const { data } = await browserCompanies.fetchCompanies();
+      const { data } = await client.fetchCompanies();
       const { createWorkbook } = await import('./workbook-download');
       downloadFile(
         await createWorkbook(data.records),
@@ -65,15 +75,19 @@ export function BrowserSettings() {
   }
 
   async function importRecords(
-    source: 'file' | 'sheet',
+    source: 'file' | 'sheet' | 'browser',
     readRecords: () => Promise<CompanyRecord[]>,
   ) {
     setImporting(source);
     setNotice('');
     setError('');
     try {
-      const { added, skipped } = await importCompanies(await readRecords());
+      const records = await readRecords();
+      const { added, skipped } = cloud
+        ? await cloud.importRecords(records, source === 'browser' ? localTrackerId() : undefined)
+        : await importCompanies(records);
       await queryClient.invalidateQueries({ queryKey: companiesKey });
+      if (source === 'browser') cloud?.onBrowserImported();
       setNotice(
         `นำเข้าแล้ว ${added} รายการ${skipped ? ` · ข้ามชื่อบริษัทที่ซ้ำ ${skipped} รายการ` : ''}`,
       );
@@ -112,11 +126,31 @@ export function BrowserSettings() {
         การตั้งค่า
       </h1>
       <Card padding="responsive" className="flex flex-col gap-4">
-        <h2 className="font-title text-title-lg">ข้อมูลในเบราว์เซอร์</h2>
+        <h2 className="font-title text-title-lg">
+          {cloud ? 'ข้อมูลในบัญชี' : 'ข้อมูลในเบราว์เซอร์'}
+        </h2>
         <p className="text-body-md text-text-secondary">
-          ข้อมูลการสมัครเก็บในเบราว์เซอร์นี้ หากเปลี่ยนเครื่องหรือล้างข้อมูลเว็บไซต์
-          ให้ดาวน์โหลดไฟล์สำรองไว้ก่อน
+          {cloud
+            ? 'เปิดเว็บด้วยบัญชี ChatGPT เดียวกันบนเครื่องอื่นเพื่อใช้ข้อมูลชุดนี้'
+            : 'ข้อมูลการสมัครเก็บในเบราว์เซอร์นี้ เข้าสู่ระบบเพื่อย้ายข้อมูลไปใช้ข้ามเครื่อง'}
         </p>
+        {cloud?.hasBrowserRecords && (
+          <div id="browser-import" className="flex flex-col items-start gap-2 rounded-lg bg-surface-subtle p-3">
+            <p className="text-body-md text-text-secondary">
+              คัดลอกรายการจากเบราว์เซอร์นี้เข้าบัญชีที่กำลังใช้อยู่ ระบบจะข้ามชื่อบริษัทที่ซ้ำ
+            </p>
+            <Button
+              variant="secondary"
+              icon="cloud_upload"
+              disabled={busy || Boolean(importing)}
+              onClick={() => void importRecords('browser', async () =>
+                (await browserCompanies.fetchCompanies()).data.records,
+              )}
+            >
+              {importing === 'browser' ? 'กำลังย้ายข้อมูล…' : 'ย้ายข้อมูลจากเบราว์เซอร์นี้'}
+            </Button>
+          </div>
+        )}
         <div className="flex flex-wrap gap-2">
           <Button
             icon="download"
@@ -187,7 +221,7 @@ export function BrowserSettings() {
               className="text-body-md text-text-secondary"
             >
               ใช้ลิงก์ชีตของ Tracker ที่เปิดอ่านและดาวน์โหลดได้
-              ระบบจะคัดลอกเฉพาะบริษัทที่ยังไม่มีมาเก็บในเบราว์เซอร์นี้
+              ระบบจะคัดลอกเฉพาะบริษัทที่ยังไม่มี
             </p>
             <Button type="submit" disabled={busy || Boolean(importing)}>
               {importing === 'sheet' ? 'กำลังนำเข้า…' : 'นำเข้าจากลิงก์'}

@@ -197,8 +197,8 @@ const backupSchema = z
   })
   .strict();
 
-export async function createBackup() {
-  const { data } = await browserCompanies.fetchCompanies();
+export async function createBackup(client: CompaniesClient = browserCompanies) {
+  const { data } = await client.fetchCompanies();
   return JSON.stringify({ version: 1, records: data.records }, null, 2);
 }
 

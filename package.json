@@ -20,7 +20,7 @@
     "verify:environment": "node --env-file-if-exists=.env.local --import tsx scripts/verify-environment.ts",
     "verify": "npm run lint && npm run typecheck && npm run test && npm run build",
     "dev:site": "vite --config vite.site.config.ts",
-    "build:site": "vite build --config vite.site.config.ts"
+    "build:site": "vite build --config vite.site.config.ts && vite build --config vite.site.config.ts --ssr server/worker.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",

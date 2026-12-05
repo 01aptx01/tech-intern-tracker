@@ -26,11 +26,16 @@ import { StatusCharts } from './status-chart';
 export function DashboardShell({
   initialData,
   initialTab = 'overview',
-  browser,
+  site,
 }: {
   initialData: CompaniesResponse;
   initialTab?: AppTab;
-  browser?: { client: CompaniesClient; settings: ReactNode };
+  site?: {
+    client: CompaniesClient;
+    settings: ReactNode;
+    accountControls: ReactNode;
+    storage: 'browser' | 'cloud';
+  };
 }) {
   const {
     activeTab,
@@ -65,7 +70,7 @@ export function DashboardShell({
     retry,
     resolveConflict,
     setDraftForRetry,
-  } = useDashboard(initialData, initialTab, browser?.client);
+  } = useDashboard(initialData, initialTab, site?.client, site?.storage);
 
   return (
     <div className="min-h-screen flex bg-canvas text-text-primary">
@@ -81,7 +86,7 @@ export function DashboardShell({
         lastSyncedAt={lastCheckedAt}
         hasConflict={Boolean(conflict)}
         onSync={() => void syncNow()}
-        browserStorage={Boolean(browser)}
+        browserStorage={site?.storage === 'browser'}
       />
 
       {/* Main Content Area */}
@@ -96,6 +101,8 @@ export function DashboardShell({
                 : 'gap-3 lg:gap-8 max-w-[1200px]'
           }`}
         >
+          {site?.accountControls}
+
           {/* Global Sync Error / File Lock Alert on Overview & Companies */}
           {activeTab !== 'settings' && syncStatus === 'error' && (
             <div
@@ -221,8 +228,8 @@ export function DashboardShell({
 
           {/* TAB 3: EXCEL & SETTINGS (การตั้งค่า) */}
           {activeTab === 'settings' &&
-            (browser ? (
-              browser.settings
+            (site ? (
+              site.settings
             ) : (
               <ExcelSettingsView
                 sourceFileName={sourceFileName}
@@ -270,12 +277,12 @@ export function DashboardShell({
       {showConflictDialog && conflict && (
         <ConflictDialog
           draft={conflict.draft}
-          browserStorage={Boolean(browser)}
+          browserStorage={Boolean(site)}
           onReload={() => {
             setShowConflictDialog(false);
             setEditorRecord(undefined);
-            if (browser) setConflict(null);
-            selectTab(browser ? 'companies' : 'settings');
+            if (site) setConflict(null);
+            selectTab(site ? 'companies' : 'settings');
           }}
           onClose={() => setShowConflictDialog(false)}
         />
