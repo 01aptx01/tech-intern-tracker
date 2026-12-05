@@ -1,12 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type SubmitEvent } from 'react';
 import {
   useTheme,
   type ThemePreference,
 } from '@/frontend/components/providers/theme-provider';
 import { Button } from '@/frontend/components/ui/button';
 import { Card } from '@/frontend/components/ui/card';
+import { TextInput } from '@/frontend/components/ui/input';
 import { companiesKey } from '@/frontend/hooks/use-companies';
+import type { CompanyRecord } from '@/shared/types/company';
 import {
   browserCompanies,
   createBackup,
@@ -26,7 +28,8 @@ export function BrowserSettings() {
   const { preference, setPreference } = useTheme();
   const fileInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<'file' | 'sheet'>();
+  const [showSheetForm, setShowSheetForm] = useState(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
@@ -61,20 +64,15 @@ export function BrowserSettings() {
     }
   }
 
-  async function importFile(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.currentTarget.files?.[0];
-    event.currentTarget.value = '';
-    if (!file) return;
-    setImporting(true);
+  async function importRecords(
+    source: 'file' | 'sheet',
+    readRecords: () => Promise<CompanyRecord[]>,
+  ) {
+    setImporting(source);
     setNotice('');
     setError('');
     try {
-      if (file.size > 20 * 1024 * 1024)
-        throw new Error('เลือกไฟล์ขนาดไม่เกิน 20 MB');
-      const records = file.name.toLowerCase().endsWith('.xlsx')
-        ? await (await import('./import-workbook')).importWorkbook(file)
-        : readBackup(await file.text());
-      const { added, skipped } = await importCompanies(records);
+      const { added, skipped } = await importCompanies(await readRecords());
       await queryClient.invalidateQueries({ queryKey: companiesKey });
       setNotice(
         `นำเข้าแล้ว ${added} รายการ${skipped ? ` · ข้ามชื่อบริษัทที่ซ้ำ ${skipped} รายการ` : ''}`,
@@ -82,8 +80,30 @@ export function BrowserSettings() {
     } catch (error) {
       setError(error instanceof Error ? error.message : 'นำเข้าไม่สำเร็จ');
     } finally {
-      setImporting(false);
+      setImporting(undefined);
     }
+  }
+
+  function importFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (!file) return;
+    void importRecords('file', async () => {
+      if (file.size > 20 * 1024 * 1024)
+        throw new Error('เลือกไฟล์ขนาดไม่เกิน 20 MB');
+      return file.name.toLowerCase().endsWith('.xlsx')
+        ? (await import('./import-workbook')).importWorkbook(file)
+        : readBackup(await file.text());
+    });
+  }
+
+  function importSheet(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const link = String(new FormData(event.currentTarget).get('sheet'));
+    void importRecords('sheet', async () => {
+      const { importGoogleSheet } = await import('./google-sheets');
+      return importGoogleSheet(link);
+    });
   }
 
   return (
@@ -100,7 +120,7 @@ export function BrowserSettings() {
         <div className="flex flex-wrap gap-2">
           <Button
             icon="download"
-            disabled={busy || importing}
+            disabled={busy || Boolean(importing)}
             onClick={() => void downloadExcel()}
           >
             {busy ? 'กำลังสร้างไฟล์…' : 'ดาวน์โหลด Excel'}
@@ -115,16 +135,26 @@ export function BrowserSettings() {
           <Button
             variant="secondary"
             icon="upload"
-            disabled={busy || importing}
+            disabled={busy || Boolean(importing)}
             onClick={() => fileInput.current?.click()}
           >
-            {importing ? 'กำลังนำเข้า…' : 'นำเข้าข้อมูล'}
+            {importing === 'file' ? 'กำลังนำเข้า…' : 'นำเข้าไฟล์'}
+          </Button>
+          <Button
+            variant="secondary"
+            icon="table_chart"
+            aria-expanded={showSheetForm}
+            aria-controls="settings-sheet-import"
+            disabled={busy || Boolean(importing)}
+            onClick={() => setShowSheetForm((visible) => !visible)}
+          >
+            นำเข้าจาก Google Sheets
           </Button>
           <input
             ref={fileInput}
             type="file"
             accept=".json,.xlsx"
-            onChange={(event) => void importFile(event)}
+            onChange={importFile}
             hidden
           />
         </div>
@@ -132,6 +162,38 @@ export function BrowserSettings() {
           รองรับไฟล์สำรอง JSON และไฟล์ Excel ของ Tracker (.xlsx)
           ระบบจะข้ามชื่อบริษัทที่มีอยู่แล้ว
         </p>
+        <div id="settings-sheet-import" hidden={!showSheetForm}>
+          <form
+            onSubmit={importSheet}
+            className="flex max-w-xl flex-col items-start gap-3"
+          >
+            <label
+              htmlFor="settings-sheet-link"
+              className="font-label text-label-lg"
+            >
+              ลิงก์ Google Sheets
+            </label>
+            <TextInput
+              id="settings-sheet-link"
+              name="sheet"
+              type="url"
+              placeholder="https://docs.google.com/spreadsheets/…"
+              aria-describedby="settings-sheet-hint"
+              required
+              disabled={busy || Boolean(importing)}
+            />
+            <p
+              id="settings-sheet-hint"
+              className="text-body-md text-text-secondary"
+            >
+              ใช้ลิงก์ชีตของ Tracker ที่เปิดอ่านและดาวน์โหลดได้
+              ระบบจะคัดลอกเฉพาะบริษัทที่ยังไม่มีมาเก็บในเบราว์เซอร์นี้
+            </p>
+            <Button type="submit" disabled={busy || Boolean(importing)}>
+              {importing === 'sheet' ? 'กำลังนำเข้า…' : 'นำเข้าจากลิงก์'}
+            </Button>
+          </form>
+        </div>
         {notice && (
           <p role="status" className="text-body-md text-accent">
             {notice}

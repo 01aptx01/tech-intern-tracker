@@ -49,7 +49,7 @@ export function ConflictDialog({
       }}
     >
       <div className="w-full h-full flex items-center justify-center p-4 bg-text-primary/25 dark:bg-canvas/70">
-        <div className="w-full max-w-md p-6 rounded-[12px] bg-surface border border-border shadow-xl flex flex-col gap-4">
+        <div className="motion-enter w-full max-w-md p-6 rounded-[12px] bg-surface border border-border shadow-xl flex flex-col gap-4">
           <div className="flex items-center gap-2 text-on-status-warning-bg">
             <Icon name="warning" size={22} />
             <h2

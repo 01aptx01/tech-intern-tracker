@@ -30,7 +30,7 @@ export function Toast({
     <output
       aria-live="polite"
       aria-atomic="true"
-      className="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-50 max-w-[calc(100vw-32px)] sm:max-w-md p-3 rounded-[8px] bg-text-primary text-surface shadow-md flex items-center justify-between gap-3"
+      className="motion-enter fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-50 max-w-[calc(100vw-32px)] sm:max-w-md p-3 rounded-[8px] bg-text-primary text-surface shadow-md flex items-center justify-between gap-3"
     >
       <div className="flex items-center gap-2 min-w-0">
         <Icon

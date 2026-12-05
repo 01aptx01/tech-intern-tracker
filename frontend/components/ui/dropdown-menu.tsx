@@ -109,7 +109,7 @@ export function DropdownMenu({
               left: coords?.left ?? -9999,
               visibility: coords ? 'visible' : 'hidden',
             }}
-            className={`z-50 ${widthClass} p-1 rounded-[12px] bg-surface border border-border shadow-lg flex flex-col gap-1`}
+            className={`motion-popover z-50 ${widthClass} p-1 rounded-[12px] bg-surface border border-border shadow-lg flex flex-col gap-1`}
           >
             {children}
           </div>,

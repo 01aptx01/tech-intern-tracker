@@ -103,7 +103,7 @@ export function MobileFilterSheet({
         tabIndex={-1}
         aria-label="ปิดตัวกรอง"
         onClick={onClose}
-        className="fixed inset-0 bg-text-primary/25 dark:bg-canvas/70 cursor-default border-0 p-0"
+        className="motion-scrim fixed inset-0 bg-text-primary/25 dark:bg-canvas/70 cursor-default border-0 p-0"
       />
       <dialog
         open

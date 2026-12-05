@@ -76,7 +76,7 @@ export function AppSidebar({
                     : 'text-text-secondary hover:bg-surface-subtle'
                 }`}
               >
-                <Icon name={item.icon} size={20} />
+                <Icon name={item.icon} size={20} className="motion-nav-icon" />
                 <span>{item.label}</span>
               </button>
             );

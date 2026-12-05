@@ -366,40 +366,98 @@ mark.stitch-highlight {
   padding: 0 2px;
 }
 
-/* Drawer & Bottom Sheet enter animations */
-@keyframes drawerSlideIn {
+@keyframes motionFadeIn {
+  from { opacity: 0; }
+}
+
+@keyframes motionRiseIn {
   from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes motionDrawerIn {
+  from {
+    opacity: 0;
     transform: translateX(24px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
   }
 }
 
-@keyframes sheetSlideUp {
+@keyframes motionSheetIn {
   from {
-    transform: translateY(24px);
     opacity: 0;
-  }
-  to {
-    transform: translateY(0);
-    opacity: 1;
+    transform: translateY(24px);
   }
 }
 
-.animate-drawer-enter {
-  animation: drawerSlideIn 220ms cubic-bezier(0.2, 0, 0, 1) forwards;
+@keyframes motionBarFill {
+  from { transform: scaleX(0); }
 }
 
-.animate-sheet-enter {
-  animation: sheetSlideUp 220ms cubic-bezier(0.2, 0, 0, 1) forwards;
-}
+@media (prefers-reduced-motion: no-preference) {
+  .motion-page > *,
+  .motion-scrim,
+  dialog.stitch-dialog[open]::backdrop {
+    animation: motionFadeIn 160ms ease-out backwards;
+  }
 
-@media (prefers-reduced-motion: reduce) {
+  .motion-enter,
+  .motion-stagger > * {
+    animation: motionRiseIn 200ms var(--ease-state-change) backwards;
+  }
+
+  .motion-stagger > :nth-child(2) { animation-delay: 30ms; }
+  .motion-stagger > :nth-child(3) { animation-delay: 60ms; }
+  .motion-stagger > :nth-child(4) { animation-delay: 90ms; }
+
   .animate-drawer-enter,
   .animate-sheet-enter {
-    animation: none;
+    animation: motionSheetIn 220ms var(--ease-state-change) backwards;
+  }
+
+  .motion-popover {
+    animation: motionFadeIn 140ms ease-out backwards;
+  }
+
+  .motion-choice {
+    transition-property: background-color, border-color, translate, scale;
+    transition-duration: 160ms;
+    transition-timing-function: var(--ease-state-change);
+  }
+
+  .motion-press:active:enabled {
+    scale: 0.98;
+  }
+
+  .motion-nav-icon {
+    transition: scale 160ms var(--ease-state-change);
+  }
+
+  [aria-current='page'] > .motion-nav-icon {
+    scale: 1.08;
+  }
+
+  .motion-chart-bar {
+    transform-origin: left center;
+    animation: motionBarFill 320ms var(--ease-state-change) backwards;
+    transition: width 240ms var(--ease-state-change);
+  }
+
+  .motion-chart-segment {
+    animation: motionFadeIn 240ms ease-out backwards;
+    transition: stroke-dasharray 240ms ease-out, stroke-dashoffset 240ms ease-out;
+  }
+
+  @media (min-width: 48rem) {
+    .animate-drawer-enter {
+      animation-name: motionDrawerIn;
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .motion-choice:hover:enabled {
+      translate: 0 -2px;
+    }
   }
 }

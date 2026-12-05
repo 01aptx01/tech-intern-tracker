@@ -114,7 +114,7 @@ export function StatusCharts({ records }: { records: CompanyRecord[] }) {
                   strokeWidth="4"
                   strokeDasharray={`${seg.length.toFixed(2)} ${DONUT_CIRCUMFERENCE.toFixed(2)}`}
                   strokeDashoffset={seg.offset.toFixed(2)}
-                  className={seg.strokeClass}
+                  className={`motion-chart-segment ${seg.strokeClass}`}
                 />
               ))}
             </svg>
@@ -183,7 +183,7 @@ export function StatusCharts({ records }: { records: CompanyRecord[] }) {
                 </div>
                 <div className="h-2 rounded-full bg-surface-subtle overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-accent transition-all duration-state-change"
+                    className="motion-chart-bar h-full rounded-full bg-accent"
                     style={{ width: `${pct}%` }}
                   />
                 </div>

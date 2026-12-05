@@ -137,7 +137,7 @@ export function CompanyForm({
           tabIndex={-1}
           aria-label="ปิดหน้าต่าง"
           onClick={attemptClose}
-          className="fixed inset-0 bg-text-primary/20 dark:bg-canvas/70 cursor-default border-0 p-0"
+          className="motion-scrim fixed inset-0 bg-text-primary/20 dark:bg-canvas/70 cursor-default border-0 p-0"
         />
         <div className="relative z-10 animate-drawer-enter w-full md:max-w-[540px] h-full bg-canvas md:bg-surface md:border-l border-border md:shadow-xl flex flex-col overflow-hidden">
           {/* Header: Mobile Contextual Bar (< md) + Desktop Drawer Header (>= md) */}
@@ -455,7 +455,7 @@ export function CompanyForm({
 
                 <div
                   className={
-                    showMoreFields ? 'grid grid-cols-2 gap-3 pt-1' : 'hidden'
+                    showMoreFields ? 'motion-enter grid grid-cols-2 gap-3 pt-1' : 'hidden'
                   }
                 >
                   <FormField label="ชื่อเต็ม / ชื่อจดทะเบียน" className="col-span-2">

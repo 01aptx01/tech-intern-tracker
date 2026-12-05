@@ -29,7 +29,7 @@ export function MobileBottomNav({
               isActive ? 'text-accent' : 'text-text-secondary'
             }`}
           >
-            <Icon name={item.icon} size={20} />
+            <Icon name={item.icon} size={20} className="motion-nav-icon" />
             <span className="font-label text-label-sm">{item.label}</span>
           </button>
         );

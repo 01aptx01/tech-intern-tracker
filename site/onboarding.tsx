@@ -97,7 +97,7 @@ export function Onboarding({ onReady }: { onReady: () => void }) {
   return (
     <main className="min-h-screen bg-canvas px-4 py-8 text-text-primary sm:px-8 sm:py-16">
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
-        <header className="flex flex-col gap-2">
+        <header className="motion-enter flex flex-col gap-2">
           <p className="font-label text-label-md text-text-secondary">
             Intern Tracker
           </p>
@@ -108,7 +108,7 @@ export function Onboarding({ onReady }: { onReady: () => void }) {
             เลือกว่าจะเริ่มจากไฟล์ใหม่หรือใช้ข้อมูลที่มีอยู่
           </p>
         </header>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="motion-stagger grid gap-3 sm:grid-cols-3">
           {options.map(({ id, label, detail, icon }) => (
             <button
               key={id}
@@ -120,7 +120,7 @@ export function Onboarding({ onReady }: { onReady: () => void }) {
                 setError('');
                 if (id === 'excel') upload.current?.click();
               }}
-              className={`flex cursor-pointer flex-col items-start gap-2 rounded-xl border bg-surface p-4 text-left transition-colors hover:bg-surface-subtle disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${choice === id ? 'border-accent' : 'border-border'}`}
+              className={`motion-choice motion-press flex cursor-pointer flex-col items-start gap-2 rounded-xl border bg-surface p-4 text-left transition-colors hover:bg-surface-subtle disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${choice === id ? 'border-accent' : 'border-border'}`}
             >
               <Icon name={icon} size={22} className="text-accent" />
               <span className="font-title text-title-lg">{label}</span>
@@ -136,7 +136,7 @@ export function Onboarding({ onReady }: { onReady: () => void }) {
           onChange={importExcel}
         />
         {choice === 'new' && (
-          <Card as="div" className="max-w-lg">
+          <Card as="div" className="motion-enter max-w-lg">
             <form onSubmit={create} className="flex flex-col items-start gap-3">
               <label
                 htmlFor="workbook-name"
@@ -159,7 +159,7 @@ export function Onboarding({ onReady }: { onReady: () => void }) {
           </Card>
         )}
         {choice === 'google' && (
-          <Card as="div" className="max-w-lg">
+          <Card as="div" className="motion-enter max-w-lg">
             <form
               onSubmit={importSheet}
               className="flex flex-col items-start gap-3"

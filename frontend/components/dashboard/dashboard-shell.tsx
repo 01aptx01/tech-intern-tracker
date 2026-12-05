@@ -88,7 +88,7 @@ export function DashboardShell({
       <div className="flex-1 min-w-0 flex flex-col pb-24 lg:pb-0">
         <main
           id="main-content"
-          className={`flex-1 w-full px-4 pt-4 pb-6 sm:px-6 lg:p-8 flex flex-col ${
+          className={`motion-page flex-1 w-full px-4 pt-4 pb-6 sm:px-6 lg:p-8 flex flex-col ${
             activeTab === 'companies'
               ? 'gap-3 lg:gap-6 max-w-[1200px]'
               : activeTab === 'settings'

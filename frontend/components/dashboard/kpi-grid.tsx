@@ -73,7 +73,7 @@ export function KpiGrid({ records }: { records: CompanyRecord[] }) {
   return (
     <section
       aria-label="สรุปตัวเลขสำคัญ"
-      className="grid grid-cols-2 md:grid-cols-4 gap-3 lg:gap-4"
+      className="motion-stagger grid grid-cols-2 md:grid-cols-4 gap-3 lg:gap-4"
     >
       {items.map((item) => (
         <Card
