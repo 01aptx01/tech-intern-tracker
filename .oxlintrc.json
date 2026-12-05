@@ -54,5 +54,74 @@
     "typescript/no-unsafe-function-type": "error",
     "typescript/no-floating-promises": "error",
     "eslint/no-unused-vars": "warn"
-  }
+  },
+  "overrides": [
+    {
+      "files": ["frontend/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/backend/**",
+                  "**/backend/**",
+                  "@/app/**",
+                  "**/app/**",
+                  "node:*"
+                ],
+                "message": "Frontend modules use the HTTP API or shared contracts."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["backend/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/frontend/**",
+                  "**/frontend/**",
+                  "@/app/**",
+                  "**/app/**"
+                ],
+                "message": "Backend modules must be independent of frontend and route modules."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["shared/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@/frontend/**",
+                  "**/frontend/**",
+                  "@/backend/**",
+                  "**/backend/**",
+                  "@/app/**",
+                  "**/app/**",
+                  "node:*"
+                ],
+                "message": "Shared modules must stay independent of application layers and Node APIs."
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
 }

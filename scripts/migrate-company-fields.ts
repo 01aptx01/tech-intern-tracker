@@ -2,11 +2,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import ExcelJS from 'exceljs';
-import { createBackup } from '@/lib/excel/backup';
-import { getExcelConfig } from '@/lib/excel/config';
-import { isWorkbookLocked } from '@/lib/excel/lock';
-import { loadWorkbookState } from '@/lib/excel/reader';
-import { AppError } from '@/lib/api/errors';
+import { createBackup } from '@/backend/excel/backup';
+import { getExcelConfig } from '@/backend/excel/config';
+import { isWorkbookLocked } from '@/backend/excel/lock';
+import { loadWorkbookState } from '@/backend/excel/reader';
+import { AppError } from '@/backend/errors';
 
 const MAIN_SHEET = 'บริษัทฝึกงาน';
 const EXPECTED_OLD_HEADER = 'บริษัท';

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { isValidMutationRequest } from '@/lib/api/origin-guard';
-import { fail } from '@/lib/api/response';
-import { selectSource } from '@/lib/sheets/source';
+import { isValidMutationRequest } from '@/backend/http/origin-guard';
+import { fail } from '@/backend/http/response';
+import { selectSource } from '@/backend/data-source/source';
 
 export const runtime = 'nodejs';
 export async function POST(request: Request) {

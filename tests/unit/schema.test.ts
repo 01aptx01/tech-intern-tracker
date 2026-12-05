@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { companyInputSchema } from '@/lib/companies/schema';
-import { emptyCompanyInput } from '@/lib/companies/mapper';
+import { companyInputSchema } from '@/shared/companies/schema';
+import { emptyCompanyInput } from '@/shared/companies/mapper';
 
 describe('company schema', () => {
   it('accepts a complete empty-safe record', () =>

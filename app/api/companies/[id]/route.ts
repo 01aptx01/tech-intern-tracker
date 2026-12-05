@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
-import { deleteCompanySchema, patchCompanySchema } from "@/lib/companies/schema";
-import { deleteCompany, updateCompany } from "@/lib/excel/repository";
-import { isValidMutationRequest } from "@/lib/api/origin-guard";
-import { fail, ok, validationFailure } from "@/lib/api/response";
+import { deleteCompanySchema, patchCompanySchema } from "@/shared/companies/schema";
+import { getActiveRepository } from "@/backend/data-source/source";
+import { isValidMutationRequest } from "@/backend/http/origin-guard";
+import { fail, ok, validationFailure } from "@/backend/http/response";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -19,7 +19,7 @@ export async function PATCH(request: Request, { params }: Context) {
     const parsed = patchCompanySchema.safeParse(body);
     if (!parsed.success) return validationFailure(parsed.error);
     const { id } = await params;
-    const snapshot = await updateCompany(id, parsed.data.baseVersion, parsed.data.changes);
+    const snapshot = await getActiveRepository().update(id, parsed.data.baseVersion, parsed.data.changes);
     return ok({ record: snapshot.records.find((record) => record.id === id), records: snapshot.records, total: snapshot.total }, snapshot);
   } catch (error) { return fail(error); }
 }
@@ -32,7 +32,7 @@ export async function DELETE(request: Request, { params }: Context) {
     const parsed = deleteCompanySchema.safeParse(body);
     if (!parsed.success) return validationFailure(parsed.error);
     const { id } = await params;
-    const snapshot = await deleteCompany(id, parsed.data.baseVersion, parsed.data.confirmationName);
+    const snapshot = await getActiveRepository().delete(id, parsed.data.baseVersion, parsed.data.confirmationName);
     return ok({ records: snapshot.records, total: snapshot.total }, snapshot);
   } catch (error) { return fail(error); }
 }

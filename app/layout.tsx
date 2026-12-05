@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Noto_Sans_Thai } from 'next/font/google';
-import { QueryProvider } from '@/components/providers/query-provider';
-import { ThemeProvider } from '@/components/providers/theme-provider';
+import { QueryProvider } from '@/frontend/components/providers/query-provider';
+import { ThemeProvider } from '@/frontend/components/providers/theme-provider';
 import './globals.css';
 
 const noto = Noto_Sans_Thai({

@@ -3,10 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import ExcelJS from 'exceljs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ExcelRepository } from '@/lib/excel/repository';
-import { AppError } from '@/lib/api/errors';
-import { eventBus } from '@/lib/events/workbook-event-bus';
-import { ownerLockPath } from '@/lib/excel/lock';
+import { ExcelRepository } from '@/backend/excel/repository';
+import { AppError } from '@/backend/errors';
+import { eventBus } from '@/backend/events/workbook-event-bus';
+import { ownerLockPath } from '@/backend/excel/lock';
 import { createTestWorkbook } from '@/tests/fixtures/create-test-workbook';
 
 let directory: string;
@@ -35,7 +35,6 @@ beforeEach(async () => {
   repository = new ExcelRepository({
     filePath,
     backupDir,
-    appOrigin: 'http://127.0.0.1:3000',
   });
 });
 afterEach(async () => {

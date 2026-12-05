@@ -3,10 +3,10 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { CompanyForm } from '@/components/companies/company-form';
-import { ConflictDialog } from '@/components/sync/conflict-dialog';
-import { emptyCompanyInput } from '@/lib/companies/mapper';
-import type { CompanyRecord } from '@/types/company';
+import { CompanyForm } from '@/frontend/components/companies/company-form';
+import { ConflictDialog } from '@/frontend/components/sync/conflict-dialog';
+import { emptyCompanyInput } from '@/shared/companies/mapper';
+import type { CompanyRecord } from '@/shared/types/company';
 
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function showModal() {

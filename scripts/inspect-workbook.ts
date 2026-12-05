@@ -1,5 +1,5 @@
-import { getExcelConfig } from "@/lib/excel/config";
-import { loadWorkbookState } from "@/lib/excel/reader";
+import { getExcelConfig } from "@/backend/excel/config";
+import { loadWorkbookState } from "@/backend/excel/reader";
 
 const config = getExcelConfig();
 const state = await loadWorkbookState(config.filePath);

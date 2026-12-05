@@ -1,5 +1,5 @@
-import { eventBus } from '@/lib/events/workbook-event-bus';
-import { getActiveRepository } from '@/lib/sheets/source';
+import { eventBus } from '@/backend/events/workbook-event-bus';
+import { getActiveRepository } from '@/backend/data-source/source';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

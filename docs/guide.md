@@ -19,7 +19,7 @@ Local-first internship and cooperative-education tracker for technology roles in
 
 - Windows 10 or 11 (supported runtime environment).
 - Node.js `>=22.13.0` and npm 10.x.
-- A workbook is created automatically on first use; an existing workbook must follow the contract below.
+- On first use, create a blank workbook, upload an existing tracker workbook, or connect a Google Sheet.
 - Microsoft Excel is optional, but must be closed while the website writes to the workbook.
 
 ## Quick start
@@ -30,7 +30,7 @@ Set-Location tech-intern-tracker
 npm ci
 ```
 
-No file configuration is needed. The app creates `data/internships.xlsx` from the template when first used and does not overwrite an existing file. To use another workbook, set `EXCEL_FILE_PATH` to its absolute path in `.env.local`; `EXCEL_BACKUP_DIR` is optional.
+Choose a data source in the browser. Excel setup requires a name for a new workbook or an existing tracker `.xlsx` file. You can return to the chooser from Settings.
 
 Start the local application:
 
@@ -54,9 +54,8 @@ The template includes:
 
 Recommended setup:
 
-1. Start the app to create your own copy automatically.
+1. Choose **สร้าง Excel ใหม่** to start with an empty copy or upload an existing tracker workbook.
 2. Keep the three worksheet names, row 4, headers, and `_record_id` column unchanged.
-3. Delete or replace mock rows before adding personal application tracking data.
 
 For Google Sheets, follow the [connection steps in the README](../README.md#เชื่อมต่อ-google-sheets). The settings page accepts the sheet link and service-account JSON after the sheet has been created and shared.
 
@@ -176,20 +175,14 @@ Tests use generated temporary workbooks and never modify the configured personal
 
 ## Architecture
 
-```text
-Next.js App Router
-  ├─ Server Components: initial workbook snapshot
-  ├─ Client Components: search, filters, forms, table, charts, sync UX
-  └─ Node.js API routes: guarded workbook mutations and download
+| Directory | Responsibility |
+| --- | --- |
+| `app/` | Next.js pages and HTTP routes. Routes handle requests, validation, and responses. |
+| `frontend/` | UI components, browser hooks, presentation utilities, and the HTTP client. |
+| `backend/` | Data source selection and setup, Excel and Google Sheets repositories, backups, and workbook events. |
+| `shared/` | Types, schemas, and company logic used across the application. |
 
-Excel repository
-  ├─ ExcelJS reader/writer and shared Zod validation
-  ├─ SHA-256 snapshots, UUID identity, backup and rollback
-  ├─ Mutex and owner-lock handling
-  └─ Chokidar watcher → event bus → SSE → TanStack Query refresh
-```
-
-The application intentionally does not use a database, authentication, cloud storage, Microsoft Graph, OneDrive sync, or automatic web research.
+The frontend and backend run in one local Next.js process. The browser uses HTTP and server-sent events, and the initial page reads data through the server. Boundary rules in lint prevent frontend imports from the backend and restrict shared modules to platform-independent code.
 
 ### Workbook exporter compatibility
 
@@ -199,7 +192,7 @@ The current normalized workbook was produced by an Excel-compatible exporter tha
 
 - The workbook remains on the configured local filesystem and is not uploaded by the application.
 - `.env.local`, `.xlsx`, backups, personal notes, logs, and build artifacts are ignored by Git.
-- The server binds to `127.0.0.1`, rejects unexpected mutation origins, requires JSON and a custom request header, and does not accept arbitrary file paths.
+- The server binds to `127.0.0.1`, rejects unexpected mutation origins, requires a supported content type and a custom request header, and does not accept arbitrary file paths.
 - External links use `target="_blank"` with `rel="noopener noreferrer"`.
 - Do not put passwords, API keys, or sensitive applicant information in the repository.
 

@@ -3,9 +3,9 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MilestonePanel } from '@/components/dashboard/milestone-panel';
-import { emptyCompanyInput } from '@/lib/companies/mapper';
-import type { CompanyRecord } from '@/types/company';
+import { MilestonePanel } from '@/frontend/components/dashboard/milestone-panel';
+import { emptyCompanyInput } from '@/shared/companies/mapper';
+import type { CompanyRecord } from '@/shared/types/company';
 
 afterEach(cleanup);
 describe('milestone panel', () => {

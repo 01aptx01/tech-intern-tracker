@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { recordToInput } from '@/lib/companies/mapper';
-import type { CompanyRecord } from '@/types/company';
+import { recordToInput } from '@/shared/companies/mapper';
+import type { CompanyRecord } from '@/shared/types/company';
 
 describe('recordToInput', () => {
   it('never sends technical id or order in an edit payload', () => {

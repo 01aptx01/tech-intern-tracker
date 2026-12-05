@@ -9,7 +9,7 @@
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1",
-    "lint": "oxlint app components hooks lib scripts tests types --quiet",
+    "lint": "oxlint app frontend backend shared scripts tests --quiet",
     "format": "oxfmt",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

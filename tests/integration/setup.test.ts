@@ -2,17 +2,16 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getExcelConfig } from '@/lib/excel/config';
+import { getExcelConfig } from '@/backend/excel/config';
 import { POST } from '@/app/api/source/google/route';
 
 const mocks = vi.hoisted(() => ({ initialize: vi.fn(), selectSource: vi.fn() }));
-vi.mock('@/lib/sheets/repository', () => ({
+vi.mock('@/backend/google-sheets/repository', () => ({
   SheetsRepository: class { initialize = mocks.initialize; },
 }));
-vi.mock('@/lib/sheets/source', () => ({ selectSource: mocks.selectSource }));
+vi.mock('@/backend/data-source/source', () => ({ selectSource: mocks.selectSource }));
 
 let dir: string;
-const originalDir = process.cwd();
 const credentials = JSON.stringify({ client_email: 'service@example.test', private_key: 'private' });
 function request(body: unknown, origin = 'http://127.0.0.1:3000') {
   return new Request('http://127.0.0.1:3000/api/source/google', {
@@ -36,14 +35,9 @@ afterEach(async () => {
 });
 
 describe('first-time setup', () => {
-  it('creates a workbook once and preserves existing data on later reads', async () => {
-    await fs.mkdir(path.join(dir, 'templates'));
-    await fs.copyFile(path.join(originalDir, 'templates', 'tech-internship-tracker-template.xlsx'), path.join(dir, 'templates', 'tech-internship-tracker-template.xlsx'));
-    const config = getExcelConfig();
-    expect(await fs.readFile(config.filePath)).toEqual(await fs.readFile(path.join(dir, 'templates', 'tech-internship-tracker-template.xlsx')));
-    await fs.writeFile(config.filePath, 'existing data');
-    expect(getExcelConfig().filePath).toBe(config.filePath);
-    expect(await fs.readFile(config.filePath, 'utf8')).toBe('existing data');
+  it('leaves the workbook unconfigured until the user makes a choice', async () => {
+    expect(() => getExcelConfig()).toThrow();
+    await expect(fs.access(path.join(dir, 'data'))).rejects.toThrow();
   });
 
   it('validates the sheet before saving its settings and selecting it', async () => {
@@ -65,6 +59,20 @@ describe('first-time setup', () => {
     expect(response.status).toBe(500);
     expect(await fs.readFile(path.join(dir, 'data', 'google.json'), 'utf8')).toBe(previous);
     expect(await fs.readdir(path.join(dir, 'data'))).toEqual(['google.json']);
+  });
+
+  it('connects another sheet with the saved Google key and keeps that key available', async () => {
+    const first = await POST(request({ spreadsheet: 'abc_123456789', credentials }));
+    expect(first.status).toBe(200);
+    const configPath = path.join(dir, 'data', 'google.json');
+    const original = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    const second = await POST(request({ spreadsheet: 'xyz_987654321' }));
+    expect(second.status).toBe(200);
+    expect(JSON.parse(await fs.readFile(configPath, 'utf8'))).toMatchObject({
+      spreadsheetId: 'xyz_987654321',
+      credentialsPath: original.credentialsPath,
+    });
+    expect(await fs.readFile(original.credentialsPath, 'utf8')).toBe(credentials);
   });
 
   it('rejects requests from another origin without saving credentials', async () => {

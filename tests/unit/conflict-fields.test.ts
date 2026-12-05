@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computeDiffFields } from '@/components/settings/excel-settings-view';
-import { emptyCompanyInput } from '@/lib/companies/mapper';
+import { computeDiffFields } from '@/frontend/components/settings/excel-settings-view';
+import { emptyCompanyInput } from '@/shared/companies/mapper';
 
 describe('workbook conflict review', () => {
   it('shows differences in both new and existing supplementary fields', () => {

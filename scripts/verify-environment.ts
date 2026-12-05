@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
-import { getExcelConfig } from '@/lib/excel/config';
-import { loadWorkbookState } from '@/lib/excel/reader';
-import { getSourceType } from '@/lib/sheets/source';
-import { getSheetsRepository } from '@/lib/sheets/repository';
+import { getExcelConfig } from '@/backend/excel/config';
+import { loadWorkbookState } from '@/backend/excel/reader';
+import { getSourceType } from '@/backend/data-source/source';
+import { getSheetsRepository } from '@/backend/google-sheets/repository';
 
 if (getSourceType() === 'google') {
   const snapshot = await getSheetsRepository().initialize();

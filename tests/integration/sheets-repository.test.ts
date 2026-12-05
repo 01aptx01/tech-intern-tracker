@@ -4,10 +4,10 @@ import {
   allHeaders,
   extensionHeaders,
   fieldColumns,
-} from '@/lib/excel/constants';
-import { emptyCompanyInput } from '@/lib/companies/mapper';
-import { SheetsRepository } from '@/lib/sheets/repository';
-import type { SheetsApi } from '@/lib/sheets/client';
+} from '@/backend/excel/constants';
+import { emptyCompanyInput } from '@/shared/companies/mapper';
+import { SheetsRepository } from '@/backend/google-sheets/repository';
+import type { SheetsApi } from '@/backend/google-sheets/client';
 
 class FakeSheets implements SheetsApi {
   rows: unknown[][] = [[...allHeaders, ...extensionHeaders]];

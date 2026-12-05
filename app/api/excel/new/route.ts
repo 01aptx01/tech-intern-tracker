@@ -1,39 +1,75 @@
-import { randomUUID } from 'node:crypto';
-import fs from 'node:fs/promises';
-import path from 'node:path';
-import ExcelJS from 'exceljs';
 import { NextResponse } from 'next/server';
-import { AppError } from '@/lib/api/errors';
-import { isValidMutationRequest } from '@/lib/api/origin-guard';
-import { fail } from '@/lib/api/response';
-import { DATA_START_ROW, LAST_DATA_COLUMN, MAIN_SHEET } from '@/lib/excel/constants';
-import { selectSource } from '@/lib/sheets/source';
+import { AppError } from '@/backend/errors';
+import { isValidMutationRequest } from '@/backend/http/origin-guard';
+import { fail } from '@/backend/http/response';
+import { MAX_WORKBOOK_BYTES } from '@/backend/excel/managed-file';
+import { blankWorkbook } from '@/backend/excel/template';
+import {
+  createWorkbook,
+  importWorkbook,
+} from '@/backend/data-source/workbook-setup';
 
 export const runtime = 'nodejs';
 
-export async function POST(request: Request) {
-  let filePath = '';
-  let selected = false;
+export async function GET() {
   try {
-    if (!isValidMutationRequest(request)) throw new AppError('INVALID_ORIGIN', 'คำขอนี้ไม่ได้มาจากแอปในเครื่อง', 403, false);
-    const dir = path.join(process.cwd(), 'data');
-    await fs.mkdir(dir, { recursive: true, mode: 0o700 });
-    const name = `internships-${randomUUID()}.xlsx`;
-    filePath = path.join(dir, name);
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.readFile(path.join(process.cwd(), 'templates', 'tech-internship-tracker-template.xlsx'));
-    const sheet = workbook.getWorksheet(MAIN_SHEET);
-    if (!sheet) throw new AppError('INVALID_WORKBOOK', 'ไม่พบชีตในไฟล์ต้นแบบ', 500, false);
-    for (let row = DATA_START_ROW; row <= sheet.rowCount; row++) {
-      for (let column = 1; column <= LAST_DATA_COLUMN; column++) sheet.getCell(row, column).value = null;
-    }
-    workbook.calcProperties.fullCalcOnLoad = true;
-    await workbook.xlsx.writeFile(filePath);
-    await selectSource('excel', name);
-    selected = true;
-    return NextResponse.json({ fileName: name });
+    return new Response(await blankWorkbook(), {
+      headers: {
+        'Content-Type':
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        'Content-Disposition':
+          'attachment; filename="tech-intern-tracker-template.xlsx"',
+      },
+    });
   } catch (error) {
-    if (filePath && !selected) await fs.rm(filePath, { force: true }).catch(() => {});
+    return fail(error);
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    if (!isValidMutationRequest(request))
+      throw new AppError(
+        'INVALID_ORIGIN',
+        'คำขอนี้ไม่ได้มาจากแอปในเครื่อง',
+        403,
+        false,
+      );
+    const body = (await request.json().catch(() => null)) as {
+      name?: unknown;
+      chooseFolder?: unknown;
+    } | null;
+    const result = await createWorkbook(body, request.signal);
+    return result
+      ? NextResponse.json(result)
+      : new Response(null, { status: 204 });
+  } catch (error) {
+    return fail(error);
+  }
+}
+
+export async function PUT(request: Request) {
+  try {
+    if (!isValidMutationRequest(request, 'multipart/form-data'))
+      throw new AppError(
+        'INVALID_ORIGIN',
+        'คำขอนี้ไม่ได้มาจากแอปในเครื่อง',
+        403,
+        false,
+      );
+    if (
+      Number(request.headers.get('content-length')) >
+      MAX_WORKBOOK_BYTES + 65536
+    )
+      throw new AppError(
+        'VALIDATION_ERROR',
+        'ไฟล์ Excel ต้องมีขนาดไม่เกิน 20 MB',
+        413,
+        false,
+      );
+    const form = await request.formData().catch(() => null);
+    return NextResponse.json(await importWorkbook(form?.get('workbook')));
+  } catch (error) {
     return fail(error);
   }
 }

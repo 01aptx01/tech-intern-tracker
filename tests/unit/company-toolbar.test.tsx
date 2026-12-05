@@ -3,8 +3,8 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CompanyToolbar } from '@/components/companies/company-toolbar';
-import type { CompanyFilters } from '@/types/filters';
+import { CompanyToolbar } from '@/frontend/components/companies/company-toolbar';
+import type { CompanyFilters } from '@/frontend/companies/filter-types';
 
 const filters: CompanyFilters = {
   query: '',

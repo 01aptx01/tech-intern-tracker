@@ -3,8 +3,8 @@ import {
   filterCompanies,
   matchesSearch,
   sortCompanies,
-} from '@/lib/companies/filters';
-import type { CompanyRecord } from '@/types/company';
+} from '@/frontend/companies/filters';
+import type { CompanyRecord } from '@/shared/types/company';
 
 const base: CompanyRecord = {
   id: '5fc69a3f-00ef-4d7f-b0b4-62169972867d',

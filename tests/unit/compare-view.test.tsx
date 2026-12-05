@@ -3,9 +3,9 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CompareView } from '@/components/companies/compare-view';
-import { emptyCompanyInput } from '@/lib/companies/mapper';
-import type { CompanyRecord } from '@/types/company';
+import { CompareView } from '@/frontend/components/companies/compare-view';
+import { emptyCompanyInput } from '@/shared/companies/mapper';
+import type { CompanyRecord } from '@/shared/types/company';
 
 const make = (name: string, amount: string, unit: string): CompanyRecord => ({
   ...emptyCompanyInput(),

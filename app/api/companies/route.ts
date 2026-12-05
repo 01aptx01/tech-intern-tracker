@@ -1,28 +1,17 @@
 import { NextResponse } from 'next/server';
-import { createCompanySchema } from '@/lib/companies/schema';
-import { createCompany, getSnapshot } from '@/lib/excel/repository';
-import { isValidMutationRequest } from '@/lib/api/origin-guard';
-import { fail, ok, validationFailure } from '@/lib/api/response';
+import { createCompanySchema } from '@/shared/companies/schema';
+import { getActiveRepository } from '@/backend/data-source/source';
+import { companiesData } from '@/backend/data-source/companies-data';
+import { isValidMutationRequest } from '@/backend/http/origin-guard';
+import { fail, ok, validationFailure } from '@/backend/http/response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   try {
-    const snapshot = await getSnapshot({ fresh: true });
-    return ok(
-      {
-        records: snapshot.records,
-        total: snapshot.total,
-        syncStatus: snapshot.syncStatus,
-        errorMessage: snapshot.errorMessage,
-        sourceFileName: snapshot.sourceFileName,
-        sourceType: snapshot.sourceType ?? 'excel',
-        sourceUrl: snapshot.sourceUrl,
-        lastBackupAt: snapshot.lastBackupAt ?? null,
-      },
-      snapshot,
-    );
+    const snapshot = await getActiveRepository().getSnapshot({ fresh: true });
+    return ok(companiesData(snapshot), snapshot);
   } catch (error) {
     return fail(error);
   }
@@ -58,7 +47,7 @@ export async function POST(request: Request) {
     }
     const parsed = createCompanySchema.safeParse(body);
     if (!parsed.success) return validationFailure(parsed.error);
-    const snapshot = await createCompany(
+    const snapshot = await getActiveRepository().create(
       parsed.data.baseVersion,
       parsed.data.record,
     );

@@ -3,10 +3,9 @@ import {
   announcementWarnings,
   followUpGroup,
   categoriesFor,
-  dashboardAnalytics,
   daysUntil,
-} from '@/lib/companies/analytics';
-import type { CompanyRecord } from '@/types/company';
+} from '@/shared/companies/analytics';
+import type { CompanyRecord } from '@/shared/types/company';
 
 const record: CompanyRecord = {
   id: '5fc69a3f-00ef-4d7f-b0b4-62169972867d',
@@ -57,10 +56,6 @@ describe('analytics', () => {
     expect(categoriesFor(record)).toEqual(
       expect.arrayContaining(['SWE', 'AI/Data', 'DevOps/Cloud']),
     ));
-  it('counts dashboard states and deadlines', () =>
-    expect(
-      dashboardAnalytics([record], new Date('2026-09-03T12:00:00Z')),
-    ).toMatchObject({ total: 1, open: 1, deadline14: 1, inProgress: 1 }));
   it('uses the Bangkok calendar date around midnight', () => {
     expect(daysUntil('2026-09-04', new Date('2026-09-03T17:05:00Z'))).toBe(0);
   });

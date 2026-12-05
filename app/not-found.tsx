@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { Card } from '@/components/ui/card';
-import { Icon } from '@/components/ui/icon';
+import { Card } from '@/frontend/components/ui/card';
+import { Icon } from '@/frontend/components/ui/icon';
 
 export default function NotFound() {
   return (
