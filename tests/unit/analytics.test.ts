@@ -3,6 +3,7 @@ import {
   announcementWarnings,
   followUpGroup,
   categoriesFor,
+  countCompaniesByRole,
   daysUntil,
 } from '@/shared/companies/analytics';
 import type { CompanyRecord } from '@/shared/types/company';
@@ -56,6 +57,20 @@ describe('analytics', () => {
     expect(categoriesFor(record)).toEqual(
       expect.arrayContaining(['SWE', 'AI/Data', 'DevOps/Cloud']),
     ));
+  it('counts saved role names once per company and sorts by count', () => {
+    expect(
+      countCompaniesByRole([
+        { ...record, techRoles: ['งานระบบฝังตัว', 'Data Engineer'] },
+        { ...record, techRoles: ['Data Engineer', 'Data Engineer', 'AI/Data'] },
+        { ...record, techRoles: [] },
+      ]),
+    ).toEqual([
+      { role: 'Data Engineer', count: 2 },
+      { role: 'งานระบบฝังตัว', count: 1 },
+      { role: 'AI/Data', count: 1 },
+    ]);
+    expect(countCompaniesByRole([{ ...record, techRoles: [] }])).toEqual([]);
+  });
   it('uses the Bangkok calendar date around midnight', () => {
     expect(daysUntil('2026-09-04', new Date('2026-09-03T17:05:00Z'))).toBe(0);
   });

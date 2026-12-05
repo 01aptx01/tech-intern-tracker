@@ -1,7 +1,7 @@
 'use client';
 
 import { Card } from '@/frontend/components/ui/card';
-import { roleCategoryCounts } from '@/shared/companies/analytics';
+import { countCompaniesByRole } from '@/shared/companies/analytics';
 import { announcementStatuses, type AnnouncementStatus, type CompanyRecord } from '@/shared/types/company';
 
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * 14; // ~87.9646
@@ -71,14 +71,8 @@ export function StatusCharts({ records }: { records: CompanyRecord[] }) {
     return acc;
   }, []);
 
-  const roleCounts = roleCategoryCounts(records)
-    .slice()
-    .sort((a, b) => b.count - a.count);
-  const visibleRoles = roleCounts.filter((item) => item.count > 0);
-  const displayedRoles = (
-    visibleRoles.length > 0 ? visibleRoles : roleCounts
-  ).slice(0, 5);
-  const maxRoleCount = Math.max(...displayedRoles.map((r) => r.count), 1);
+  const roleCounts = countCompaniesByRole(records);
+  const maxRoleCount = roleCounts[0]?.count ?? 1;
 
   return (
     <div className="flex flex-col gap-4 lg:gap-6">
@@ -167,35 +161,36 @@ export function StatusCharts({ records }: { records: CompanyRecord[] }) {
         <h2 className="font-title text-title-lg text-text-primary">
           จำนวนตามสายงาน
         </h2>
-        <div className="flex flex-col gap-2 lg:gap-3">
-          {displayedRoles.map((item) => {
-            const pct =
-              item.count > 0
-                ? Math.max(8, Math.round((item.count / maxRoleCount) * 85))
-                : 0;
-            return (
-              <div key={item.category} className="flex flex-col gap-1">
-                <div className="flex justify-between font-label text-label-md">
-                  <span className="text-text-primary">{item.category}</span>
-                  <span className="text-text-secondary tabular-nums">
-                    {item.count}
+        {roleCounts.length > 0 ? (
+          <ul className="flex flex-col gap-2 lg:gap-3">
+            {roleCounts.map(({ role, count }) => (
+              <li key={role} className="flex flex-col gap-1">
+                <div className="flex justify-between gap-2 font-label text-label-md">
+                  <span className="min-w-0 wrap-break-word text-text-primary">
+                    {role}
+                  </span>
+                  <span className="shrink-0 text-text-secondary tabular-nums">
+                    {count}
+                    <span className="sr-only"> บริษัท</span>
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-surface-subtle overflow-hidden">
+                <div
+                  aria-hidden="true"
+                  className="h-2 rounded-full bg-surface-subtle overflow-hidden"
+                >
                   <div
                     className="motion-chart-bar h-full rounded-full bg-accent"
-                    style={{ width: `${pct}%` }}
+                    style={{ width: `${(count / maxRoleCount) * 100}%` }}
                   />
                 </div>
-              </div>
-            );
-          })}
-        </div>
-        <p className="sr-only">
-          {displayedRoles
-            .map((item) => `${item.category} ${item.count} บริษัท`)
-            .join(', ')}
-        </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="font-body text-body-md text-text-secondary">
+            ยังไม่มีข้อมูลสายงาน
+          </p>
+        )}
       </Card>
     </div>
   );

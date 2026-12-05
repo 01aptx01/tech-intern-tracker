@@ -32,6 +32,31 @@ const formProps = {
   onClose: vi.fn(),
 };
 
+it('saves the role names typed with spaces and semicolon separators', async () => {
+  const user = userEvent.setup();
+  const onSubmit = vi.fn(async () => undefined);
+  render(
+    <CompanyForm
+      {...formProps}
+      onSubmit={onSubmit}
+      record={null}
+      initialValues={{ ...emptyCompanyInput(), companyName: 'Example Co' }}
+    />,
+  );
+
+  const roles = screen.getByRole('textbox', { name: /สายงาน/ });
+  await user.type(roles, 'Data Engineer; Embedded Systems');
+  expect(roles).toHaveValue('Data Engineer; Embedded Systems');
+  await user.click(screen.getByRole('button', { name: /บันทึก/ }));
+
+  await waitFor(() =>
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ techRoles: ['Data Engineer', 'Embedded Systems'] }),
+      expect.anything(),
+    ),
+  );
+});
+
 describe('accessible modal lifecycle', () => {
   it('opens the company form modally, marks required fields, and restores focus', async () => {
     const opener = document.createElement('button');

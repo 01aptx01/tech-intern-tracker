@@ -37,6 +37,20 @@ export function roleCategoryCounts(records: CompanyRecord[]) {
   }));
 }
 
+export function countCompaniesByRole(records: CompanyRecord[]) {
+  const counts = new Map<string, number>();
+
+  for (const { techRoles } of records) {
+    for (const role of new Set(techRoles)) {
+      counts.set(role, (counts.get(role) ?? 0) + 1);
+    }
+  }
+
+  return Array.from(counts, ([role, count]) => ({ role, count })).sort(
+    (a, b) => b.count - a.count,
+  );
+}
+
 export function daysUntil(
   dateOnly: string | null,
   today = new Date(),

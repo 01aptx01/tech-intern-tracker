@@ -57,6 +57,9 @@ export function CompanyForm({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [confirmationName, setConfirmationName] = useState('');
   const [showMoreFields, setShowMoreFields] = useState(false);
+  const [techRolesText, setTechRolesText] = useState(() =>
+    initialValues.techRoles.join('; '),
+  );
 
   useDocumentScrollLock(true);
 
@@ -107,7 +110,6 @@ export function CompanyForm({
     };
   }, []);
 
-  const techRoles = watch('techRoles') ?? [];
   const openPrograms = watch('openPrograms') ?? [];
   const programTypes = watch('programTypes') ?? [];
   const phone = watch('phone');
@@ -269,12 +271,14 @@ export function CompanyForm({
 
                   <FormField label="สายงาน" hint="(คั่นด้วย ;)">
                     <TextInput
-                      value={techRoles.join('; ')}
-                      onChange={(event) =>
-                        setValue('techRoles', splitTags(event.target.value), {
+                      value={techRolesText}
+                      onChange={(event) => {
+                        const text = event.target.value;
+                        setTechRolesText(text);
+                        setValue('techRoles', splitTags(text), {
                           shouldDirty: true,
-                        })
-                      }
+                        });
+                      }}
                       placeholder="เช่น Frontend; Backend"
                     />
                   </FormField>
