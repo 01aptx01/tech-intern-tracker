@@ -180,6 +180,25 @@ export function ExcelSettingsView({
   const [sheetLink, setSheetLink] = useState('');
   const [googleKey, setGoogleKey] = useState('');
   const [serviceEmail, setServiceEmail] = useState('');
+  const createExcel = async () => {
+    setSwitching(true);
+    setSourceError('');
+    try {
+      const response = await fetch('/api/excel/new', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'tech-intern-tracker' },
+        body: '{}',
+      });
+      if (!response.ok) {
+        const body = await response.json() as { error?: { message?: string } };
+        throw new Error(body.error?.message || 'สร้างไฟล์ Excel ไม่สำเร็จ');
+      }
+      window.location.href = '/?tab=settings';
+    } catch (error) {
+      setSourceError(error instanceof Error ? error.message : 'สร้างไฟล์ Excel ไม่สำเร็จ');
+      setSwitching(false);
+    }
+  };
   const connectGoogle = async () => {
     setSwitching(true);
     setSourceError('');
@@ -325,7 +344,11 @@ export function ExcelSettingsView({
           <Button variant="secondary" disabled={switching || busy} onClick={() => setGoogleSetup(!googleSetup)}>
             ตั้งค่า Google Sheets
           </Button>
+          <Button variant="secondary" icon="add" disabled={switching || busy} onClick={() => void createExcel()}>
+            สร้างไฟล์ Excel ใหม่
+          </Button>
         </div>
+        <p className="text-sm text-text-secondary">สร้างไฟล์ Excel เปล่าและเริ่มใช้ไฟล์ใหม่ทันที ไฟล์เดิมยังอยู่ในเครื่อง</p>
         {googleSetup && (
           <div className="flex flex-col gap-3 rounded-[8px] border border-border p-4">
             <ol className="list-decimal list-inside text-sm text-text-secondary flex flex-col gap-1">
@@ -334,7 +357,7 @@ export function ExcelSettingsView({
               <li>เลือกไฟล์ JSON ด้านล่าง แล้วแชร์ชีตให้อีเมล service account ด้วยสิทธิ์ Editor</li>
               <li>วางลิงก์ชีต แล้วกดเชื่อมต่อ</li>
             </ol>
-            <a href="/api/excel" download className="text-accent underline">ดาวน์โหลด Excel เพื่อนำเข้า Google Sheets</a>
+            {sourceType === 'excel' && <a href="/api/excel" download className="text-accent underline">ดาวน์โหลด Excel เพื่อนำเข้า Google Sheets</a>}
             <label className="flex flex-col gap-1 text-sm">
               ลิงก์ Google Sheets หรือ Spreadsheet ID
               <input className="rounded border border-border bg-canvas p-2 text-text-primary" value={sheetLink} onChange={(event) => setSheetLink(event.target.value)} />

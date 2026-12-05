@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { AppError } from '@/lib/api/errors';
-import { getExcelRepository } from '@/lib/excel/repository';
+import { ExcelRepository, getExcelRepository } from '@/lib/excel/repository';
+import { getExcelConfig } from '@/lib/excel/config';
 import { getSheetsRepository } from './repository';
 
 export type SourceType = 'excel' | 'google';
@@ -23,15 +24,21 @@ export function getActiveRepository() {
     ? getSheetsRepository()
     : getExcelRepository();
 }
-export async function selectSource(source: SourceType) {
+export async function selectSource(source: SourceType, excelFile?: string) {
+  if (excelFile && (source !== 'excel' || !/^internships-[0-9a-f-]+\.xlsx$/.test(excelFile)))
+    throw new AppError('SOURCE_CONFIG', 'ชื่อไฟล์ไม่ถูกต้อง', 400, false);
   const target =
+    excelFile ? new ExcelRepository({ ...getExcelConfig(), filePath: path.join(process.cwd(), 'data', excelFile) }) :
     source === 'google' ? getSheetsRepository() : getExcelRepository();
-  await target.initialize();
+  try { await target.initialize(); } finally { if (excelFile && target instanceof ExcelRepository) await target.close(); }
   const file = sourceFile();
   fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
   const temporary = `${file}.${process.pid}.tmp`;
   try {
-    fs.writeFileSync(temporary, JSON.stringify({ source }), { mode: 0o600 });
+    let previous: { excelFile?: unknown } = {};
+    try { previous = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* First selection. */ }
+    const selected = excelFile ?? (typeof previous.excelFile === 'string' ? previous.excelFile : undefined);
+    fs.writeFileSync(temporary, JSON.stringify({ source, ...(selected ? { excelFile: selected } : {}) }), { mode: 0o600 });
     fs.renameSync(temporary, file);
   } catch {
     try {

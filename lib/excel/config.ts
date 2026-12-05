@@ -5,7 +5,12 @@ import { AppError } from "@/lib/api/errors";
 export interface ExcelConfig { filePath: string; backupDir: string; appOrigin: string; }
 
 export function getExcelConfig(): ExcelConfig {
-  const configuredPath = process.env.EXCEL_FILE_PATH?.trim();
+  let selectedFile = '';
+  try {
+    const saved = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data', 'source.json'), 'utf8')) as { excelFile?: unknown };
+    if (typeof saved.excelFile === 'string' && /^internships-[0-9a-f-]+\.xlsx$/.test(saved.excelFile)) selectedFile = saved.excelFile;
+  } catch { /* Use the environment or default path. */ }
+  const configuredPath = selectedFile ? path.join(process.cwd(), 'data', selectedFile) : process.env.EXCEL_FILE_PATH?.trim();
   const filePath = configuredPath || path.join(process.cwd(), 'data', 'internships.xlsx');
   if (!configuredPath) {
     fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });

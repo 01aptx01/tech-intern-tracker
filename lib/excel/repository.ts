@@ -26,6 +26,7 @@ import {
 const globals = globalThis as typeof globalThis & {
   __trackerMutex?: Mutex;
   __trackerRepository?: ExcelRepository;
+  __trackerRepositoryPath?: string;
 };
 const writeMutex = (globals.__trackerMutex ??= new Mutex());
 
@@ -265,9 +266,13 @@ export class ExcelRepository {
 }
 
 export function getExcelRepository() {
-  return (globals.__trackerRepository ??= new ExcelRepository(
-    getExcelConfig(),
-  ));
+  const config = getExcelConfig();
+  if (!globals.__trackerRepository || globals.__trackerRepositoryPath !== config.filePath) {
+    if (globals.__trackerRepository) void globals.__trackerRepository.close();
+    globals.__trackerRepository = new ExcelRepository(config);
+    globals.__trackerRepositoryPath = config.filePath;
+  }
+  return globals.__trackerRepository;
 }
 
 export const getSnapshot = async (options?: { fresh?: boolean }) =>
