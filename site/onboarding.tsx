@@ -98,9 +98,17 @@ export function Onboarding({ onReady }: { onReady: () => void }) {
     <main className="min-h-screen bg-canvas px-4 py-8 text-text-primary sm:px-8 sm:py-16">
       <div className="mx-auto flex max-w-3xl flex-col gap-6">
         <header className="motion-enter flex flex-col gap-2">
-          <p className="font-label text-label-md text-text-secondary">
-            Intern Tracker
-          </p>
+          <div className="flex items-center gap-2.5">
+            <span
+              aria-hidden="true"
+              className="w-6 h-6 rounded-[6px] bg-accent inline-flex items-center justify-center shrink-0"
+            >
+              <Icon name="track_changes" size={16} className="text-on-accent" />
+            </span>
+            <p className="font-title text-title-lg text-text-primary tracking-tight">
+              Intern Tracker
+            </p>
+          </div>
           <h1 className="font-headline text-headline-lg-mobile sm:text-headline-lg">
             เริ่มต้นใช้งาน
           </h1>
@@ -108,7 +116,7 @@ export function Onboarding({ onReady }: { onReady: () => void }) {
             เลือกว่าจะเริ่มจากไฟล์ใหม่หรือใช้ข้อมูลที่มีอยู่
           </p>
         </header>
-        <div className="motion-stagger grid gap-3 sm:grid-cols-3">
+        <div className="motion-stagger grid gap-3.5 sm:grid-cols-3">
           {options.map(({ id, label, detail, icon }) => (
             <button
               key={id}
@@ -120,9 +128,14 @@ export function Onboarding({ onReady }: { onReady: () => void }) {
                 setError('');
                 if (id === 'excel') upload.current?.click();
               }}
-              className={`motion-choice motion-press flex cursor-pointer flex-col items-start gap-2 rounded-xl border bg-surface p-4 text-left transition-colors hover:bg-surface-subtle disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${choice === id ? 'border-accent' : 'border-border'}`}
+              className={`motion-choice motion-press flex cursor-pointer flex-col items-start gap-3 rounded-[16px] border bg-surface p-5 text-left transition-colors hover:border-accent/60 hover:bg-surface-subtle/40 disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${choice === id ? 'border-accent' : 'border-border'}`}
             >
-              <Icon name={icon} size={22} className="text-accent" />
+              <span
+                aria-hidden="true"
+                className="w-10 h-10 rounded-[10px] bg-surface-subtle inline-flex items-center justify-center text-accent shrink-0"
+              >
+                <Icon name={icon} size={22} />
+              </span>
               <span className="font-title text-title-lg">{label}</span>
               <span className="text-body-md text-text-secondary">{detail}</span>
             </button>

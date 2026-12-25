@@ -68,14 +68,20 @@ function AccountControls({
   showMigration: boolean;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-border bg-surface px-4 py-2">
-      <div className="min-w-0">
-        <p className="font-label text-label-md text-text-primary">
-          {account ? 'ซิงก์อัตโนมัติทุก 1 นาที' : 'เก็บข้อมูลในเบราว์เซอร์'}
-        </p>
-        <p className="wrap-break-word text-body-md text-text-secondary">
-          {account?.email ?? 'เข้าสู่ระบบเพื่อใช้ข้อมูลเดียวกันบนทุกเครื่อง'}
-        </p>
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-[16px] border border-border bg-surface px-4 py-3">
+      <div className="flex items-center gap-3 min-w-0">
+        <span
+          aria-hidden="true"
+          className={`inline-block w-2.5 h-2.5 rounded-full shrink-0 ${account ? 'bg-accent' : 'bg-text-secondary'}`}
+        />
+        <div className="min-w-0">
+          <p className="font-label text-label-md text-text-primary">
+            {account ? 'ซิงก์อัตโนมัติทุก 1 นาที' : 'เก็บข้อมูลในเบราว์เซอร์'}
+          </p>
+          <p className="wrap-break-word font-label text-label-sm text-text-secondary">
+            {account?.email ?? 'เข้าสู่ระบบเพื่อใช้ข้อมูลเดียวกันบนทุกเครื่อง'}
+          </p>
+        </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {showMigration && (
@@ -89,7 +95,7 @@ function AccountControls({
         <a
           href={siteAccountLink(account ? 'signout' : 'signin')}
           target="_top"
-          className="inline-flex min-h-11 items-center rounded-lg border border-border px-3 font-label text-label-md text-text-primary hover:bg-surface-subtle"
+          className="inline-flex min-h-11 items-center rounded-[10px] border border-border bg-canvas/50 px-3.5 font-label text-label-md text-text-primary hover:bg-surface-subtle transition-colors duration-state-change"
         >
           {account ? 'ออกจากระบบ' : 'เข้าสู่ระบบด้วย ChatGPT'}
         </a>
