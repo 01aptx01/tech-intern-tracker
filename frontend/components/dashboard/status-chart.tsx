@@ -2,7 +2,11 @@
 
 import { Card } from '@/frontend/components/ui/card';
 import { countCompaniesByRole } from '@/shared/companies/analytics';
-import { announcementStatuses, type AnnouncementStatus, type CompanyRecord } from '@/shared/types/company';
+import {
+  announcementStatuses,
+  type AnnouncementStatus,
+  type CompanyRecord,
+} from '@/shared/types/company';
 
 const DONUT_CIRCUMFERENCE = 2 * Math.PI * 14; // ~87.9646
 
@@ -45,7 +49,17 @@ const STATUS_VISUALS: Record<
   },
 };
 
-export function StatusCharts({ records }: { records: CompanyRecord[] }) {
+export interface StatusChartsProps {
+  records: CompanyRecord[];
+  onSelectAnnouncementStatus?: (status: AnnouncementStatus) => void;
+  onSelectRole?: (role: string) => void;
+}
+
+export function StatusCharts({
+  records,
+  onSelectAnnouncementStatus,
+  onSelectRole,
+}: StatusChartsProps) {
   const total = records.length;
 
   const allSlices: StatusSlice[] = announcementStatuses.map((status) => ({
@@ -57,7 +71,6 @@ export function StatusCharts({ records }: { records: CompanyRecord[] }) {
     dotClass: STATUS_VISUALS[status].dotClass,
   }));
 
-  // Show statuses that have records, or default core statuses when empty
   const activeSlices = allSlices.filter((slice) => slice.count > 0);
   const legendSlices =
     activeSlices.length > 0 ? activeSlices : allSlices.slice(0, 3);
@@ -71,18 +84,21 @@ export function StatusCharts({ records }: { records: CompanyRecord[] }) {
     return acc;
   }, []);
 
-  const roleCounts = countCompaniesByRole(records);
+  const roleCounts = countCompaniesByRole(records).slice(0, 5);
   const maxRoleCount = roleCounts[0]?.count ?? 1;
 
   return (
-    <div className="flex flex-col gap-4 lg:gap-6">
-      {/* Donut Chart: สถานะประกาศรับสมัคร */}
+    <div className="flex flex-col gap-4 lg:gap-5">
+      {/* Donut Chart: สถานะประกาศ (คลิกเพื่อกรอง) */}
       <Card as="section" padding="responsive" className="flex flex-col gap-4">
         <h2 className="font-title text-title-lg text-text-primary">
-          สถานะประกาศรับสมัคร
+          สถานะประกาศ{' '}
+          <span className="font-label text-label-md text-text-secondary font-normal">
+            (คลิกเพื่อกรอง)
+          </span>
         </h2>
-        <div className="flex items-center gap-4 lg:gap-6">
-          <div className="relative w-24 h-24 lg:w-32 lg:h-32 shrink-0 flex items-center justify-center">
+        <div className="flex items-center gap-4 lg:gap-5">
+          <div className="relative w-24 h-24 lg:w-28 lg:h-28 shrink-0 flex items-center justify-center">
             <svg
               viewBox="0 0 36 36"
               className="w-full h-full -rotate-90"
@@ -94,8 +110,8 @@ export function StatusCharts({ records }: { records: CompanyRecord[] }) {
                 r="14"
                 fill="none"
                 stroke="currentColor"
-                strokeWidth="4"
-                className="text-border"
+                strokeWidth="4.2"
+                className="text-surface-subtle"
               />
               {donutSegments.map((seg) => (
                 <circle
@@ -105,7 +121,7 @@ export function StatusCharts({ records }: { records: CompanyRecord[] }) {
                   r="14"
                   fill="none"
                   stroke="currentColor"
-                  strokeWidth="4"
+                  strokeWidth="4.2"
                   strokeDasharray={`${seg.length.toFixed(2)} ${DONUT_CIRCUMFERENCE.toFixed(2)}`}
                   strokeDashoffset={seg.offset.toFixed(2)}
                   className={`motion-chart-segment ${seg.strokeClass}`}
@@ -116,31 +132,50 @@ export function StatusCharts({ records }: { records: CompanyRecord[] }) {
               <span className="font-headline text-title-lg text-text-primary tabular-nums">
                 {total}
               </span>
-              <span className="hidden lg:inline font-label text-label-sm text-text-secondary">
+              <span className="font-label text-label-sm text-text-secondary">
                 บริษัท
               </span>
             </div>
           </div>
 
-          <ul className="flex-1 flex flex-col gap-1.5 lg:gap-2 min-w-0">
+          <ul className="flex-1 flex flex-col gap-1 min-w-0">
             {legendSlices.map((slice) => (
-              <li
-                key={slice.status}
-                className="flex items-center justify-between gap-2"
-              >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className={`w-2.5 h-2.5 rounded-full shrink-0 ${slice.dotClass}`}
-                    aria-hidden="true"
-                  />
-                  <span className="font-label text-label-md text-text-primary truncate">
-                    {slice.label}
-                  </span>
-                </div>
-                <span className="font-label text-label-md text-text-secondary tabular-nums shrink-0">
-                  <span className="hidden lg:inline">{slice.count} บริษัท</span>
-                  <span className="lg:hidden">{slice.count}</span>
-                </span>
+              <li key={slice.status}>
+                {onSelectAnnouncementStatus ? (
+                  <button
+                    type="button"
+                    onClick={() => onSelectAnnouncementStatus(slice.status)}
+                    className="w-full flex items-center justify-between gap-2 px-2 py-1 -mx-2 rounded-[8px] hover:bg-surface-subtle transition-colors duration-state-change cursor-pointer text-left"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${slice.dotClass}`}
+                        aria-hidden="true"
+                      />
+                      <span className="font-label text-label-md text-text-primary truncate">
+                        {slice.label}
+                      </span>
+                    </div>
+                    <span className="font-label text-label-md text-text-secondary tabular-nums shrink-0">
+                      {slice.count} →
+                    </span>
+                  </button>
+                ) : (
+                  <div className="flex items-center justify-between gap-2 py-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${slice.dotClass}`}
+                        aria-hidden="true"
+                      />
+                      <span className="font-label text-label-md text-text-primary truncate">
+                        {slice.label}
+                      </span>
+                    </div>
+                    <span className="font-label text-label-md text-text-secondary tabular-nums shrink-0">
+                      {slice.count}
+                    </span>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -152,37 +187,69 @@ export function StatusCharts({ records }: { records: CompanyRecord[] }) {
         </p>
       </Card>
 
-      {/* Horizontal Bar Chart: จำนวนตามสายงาน */}
+      {/* Horizontal Bar Chart: จำนวนตามสายงาน (คลิกเพื่อกรอง) */}
       <Card
         as="section"
         padding="responsive"
         className="flex flex-col gap-3 lg:gap-4"
       >
         <h2 className="font-title text-title-lg text-text-primary">
-          จำนวนตามสายงาน
+          จำนวนตามสายงาน{' '}
+          <span className="font-label text-label-md text-text-secondary font-normal">
+            (คลิกเพื่อกรอง)
+          </span>
         </h2>
         {roleCounts.length > 0 ? (
-          <ul className="flex flex-col gap-2 lg:gap-3">
+          <ul className="flex flex-col gap-2.5">
             {roleCounts.map(({ role, count }) => (
-              <li key={role} className="flex flex-col gap-1">
-                <div className="flex justify-between gap-2 font-label text-label-md">
-                  <span className="min-w-0 wrap-break-word text-text-primary">
-                    {role}
-                  </span>
-                  <span className="shrink-0 text-text-secondary tabular-nums">
-                    {count}
-                    <span className="sr-only"> บริษัท</span>
-                  </span>
-                </div>
-                <div
-                  aria-hidden="true"
-                  className="h-2 rounded-full bg-surface-subtle overflow-hidden"
-                >
-                  <div
-                    className="motion-chart-bar h-full rounded-full bg-accent"
-                    style={{ width: `${(count / maxRoleCount) * 100}%` }}
-                  />
-                </div>
+              <li key={role}>
+                {onSelectRole ? (
+                  <button
+                    type="button"
+                    aria-label={`กรองสายงาน ${role} (${count} บริษัท)`}
+                    onClick={() => onSelectRole(role)}
+                    className="w-full text-left flex flex-col gap-1.5 p-1.5 -m-1.5 rounded-[8px] hover:bg-surface-subtle transition-colors duration-state-change cursor-pointer"
+                  >
+                    <div className="flex justify-between gap-2 font-label text-label-md">
+                      <span className="min-w-0 wrap-break-word text-text-primary">
+                        {role}
+                      </span>
+                      <span className="shrink-0 text-accent tabular-nums">
+                        {count} →
+                      </span>
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="h-2 rounded-full bg-surface-subtle overflow-hidden"
+                    >
+                      <div
+                        className="motion-chart-bar h-full rounded-full bg-accent"
+                        style={{ width: `${(count / maxRoleCount) * 100}%` }}
+                      />
+                    </div>
+                  </button>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex justify-between gap-2 font-label text-label-md">
+                      <span className="min-w-0 wrap-break-word text-text-primary">
+                        {role}
+                      </span>
+                      <span className="shrink-0 text-text-secondary tabular-nums">
+                        {count}
+                        <span className="sr-only"> บริษัท</span>
+                      </span>
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className="h-2 rounded-full bg-surface-subtle overflow-hidden"
+                    >
+                      <div
+                        className="motion-chart-bar h-full rounded-full bg-accent"
+                        style={{ width: `${(count / maxRoleCount) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
               </li>
             ))}
           </ul>

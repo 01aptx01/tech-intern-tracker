@@ -3,7 +3,8 @@
 import type { CompaniesResponse } from '@/shared/types/api';
 
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import type { CompanyFilters } from '@/frontend/companies/filter-types';
 import type { AppTab } from '@/frontend/components/layout/navigation-types';
 import type { ConflictState } from '@/frontend/components/settings/excel-settings-view';
 import { companiesKey, useCompanies } from '@/frontend/hooks/use-companies';
@@ -22,6 +23,18 @@ import type {
 
 type ToastMessage = { message: string; kind: 'success' | 'error' } | null;
 
+export const INITIAL_COMPANY_FILTERS: CompanyFilters = {
+  query: '',
+  announcementStatuses: [],
+  userStatuses: [],
+  techRoles: [],
+  programTypes: [],
+  evidenceLevels: [],
+  locations: [],
+  workModes: [],
+  deadline: 'all',
+};
+
 export function useDashboard(
   initialData: CompaniesResponse,
   initialTab: AppTab,
@@ -35,6 +48,14 @@ export function useDashboard(
   const companies = useCompanies(initialData, fetchCompanies, cloudSync);
 
   const [activeTab, setActiveTab] = useState<AppTab>(initialTab);
+  const [detailRecordId, setDetailRecordId] = useState<string | null>(null);
+  const [deleteTargetRecordId, setDeleteTargetRecordId] = useState<
+    string | null
+  >(null);
+  const [rawCompareIds, setRawCompareIds] = useState<string[]>([]);
+  const [companyFilters, setCompanyFilters] = useState<CompanyFilters>(
+    INITIAL_COMPANY_FILTERS,
+  );
   const [editorRecord, setEditorRecord] = useState<
     CompanyRecord | null | undefined
   >(undefined);
@@ -67,6 +88,55 @@ export function useDashboard(
 
   const response = companies.data;
   const records = response.data.records;
+  const compareIds = useMemo(() => {
+    const valid = new Set(records.map((r) => r.id));
+    return rawCompareIds.filter((id) => valid.has(id));
+  }, [rawCompareIds, records]);
+  const detailRecord = useMemo(
+    () =>
+      detailRecordId
+        ? (records.find((r) => r.id === detailRecordId) ?? null)
+        : null,
+    [detailRecordId, records],
+  );
+  const deleteTargetRecord = useMemo(
+    () =>
+      deleteTargetRecordId
+        ? (records.find((r) => r.id === deleteTargetRecordId) ?? null)
+        : null,
+    [deleteTargetRecordId, records],
+  );
+
+  const toggleCompare = useCallback(
+    (id: string) => {
+      setRawCompareIds((prev) => {
+        if (prev.includes(id)) return prev.filter((item) => item !== id);
+        if (prev.length >= 4) {
+          notify('เลือกเปรียบเทียบได้สูงสุด 4 บริษัทพร้อมกัน', 'error');
+          return prev;
+        }
+        return [...prev, id];
+      });
+    },
+    [notify],
+  );
+  const clearCompare = useCallback(() => setRawCompareIds([]), []);
+  const setCompareIds = useCallback(
+    (ids: string[]) => setRawCompareIds(ids),
+    [],
+  );
+
+  const resetCompanyFilters = useCallback(() => {
+    setCompanyFilters(INITIAL_COMPANY_FILTERS);
+  }, []);
+
+  const navigateToCompaniesWithFilter = useCallback(
+    (patch: Partial<CompanyFilters>) => {
+      setCompanyFilters({ ...INITIAL_COMPANY_FILTERS, ...patch });
+      selectTab('companies');
+    },
+    [selectTab],
+  );
   const version = response.meta.version;
   const syncStatus = companies.isError ? 'error' : response.data.syncStatus;
   const sourceErrorMessage =
@@ -134,9 +204,19 @@ export function useDashboard(
     notify(message, 'error');
   };
 
+  const openDetail = (record: CompanyRecord) => {
+    setDetailRecordId(record.id);
+    setServerError(null);
+  };
+
+  const closeDetail = () => {
+    setDetailRecordId(null);
+  };
+
   const openAdd = () => {
     const draft = emptyCompanyInput();
     editorBaseVersion.current = version;
+    setDetailRecordId(null);
     setEditorRecord(null);
     setDraftForRetry(draft);
     setServerError(null);
@@ -144,9 +224,21 @@ export function useDashboard(
 
   const openEdit = (record: CompanyRecord) => {
     editorBaseVersion.current = version;
+    setDetailRecordId(null);
     setEditorRecord(record);
     setDraftForRetry(recordToInput(record));
     setServerError(null);
+  };
+
+  const openDeleteFromDetail = (record: CompanyRecord) => {
+    editorBaseVersion.current = version;
+    setDetailRecordId(null);
+    setDeleteTargetRecordId(record.id);
+    setServerError(null);
+  };
+
+  const closeDeleteDialog = () => {
+    setDeleteTargetRecordId(null);
   };
 
   const saveEditor = async (input: CompanyInput, keepOpen: boolean) => {
@@ -189,19 +281,24 @@ export function useDashboard(
   };
   const autoSave = (input: CompanyInput) => saveEditor(input, true);
 
-  const remove = async (confirmationName: string) => {
-    if (!editorRecord || editorSaving.current) return;
+  const deleteByRecord = async (
+    target: CompanyRecord,
+    confirmationName: string,
+  ) => {
+    if (editorSaving.current) return;
     editorSaving.current = true;
     setBusy(true);
     setServerError(null);
     try {
       const next = await removeCompany(
-        editorRecord.id,
+        target.id,
         siteClient ? editorBaseVersion.current : version,
         confirmationName,
       );
       await updateCache(next);
       setEditorRecord(undefined);
+      setDeleteTargetRecordId(null);
+      setDetailRecordId(null);
       notify(
         siteClient
           ? 'ลบรายการแล้ว'
@@ -210,11 +307,21 @@ export function useDashboard(
             : 'ลบรายการและบันทึก backup แล้ว',
       );
     } catch (error) {
-      await handleError(error, recordToInput(editorRecord), editorRecord);
+      await handleError(error, recordToInput(target), target);
     } finally {
       editorSaving.current = false;
       setBusy(false);
     }
+  };
+
+  const remove = async (confirmationName: string) => {
+    if (!editorRecord) return;
+    await deleteByRecord(editorRecord, confirmationName);
+  };
+
+  const confirmDeleteFromDialog = async (confirmationName: string) => {
+    if (!deleteTargetRecord) return;
+    await deleteByRecord(deleteTargetRecord, confirmationName);
   };
 
   const quickStatus = async (record: CompanyRecord, status: UserStatus) => {
@@ -306,6 +413,21 @@ export function useDashboard(
     selectTab,
     editorRecord,
     setEditorRecord,
+    detailRecord,
+    openDetail,
+    closeDetail,
+    deleteTargetRecord,
+    openDeleteFromDetail,
+    closeDeleteDialog,
+    confirmDeleteFromDialog,
+    compareIds,
+    toggleCompare,
+    clearCompare,
+    setCompareIds,
+    companyFilters,
+    setCompanyFilters,
+    resetCompanyFilters,
+    navigateToCompaniesWithFilter,
     busy,
     locked,
     serverError,
