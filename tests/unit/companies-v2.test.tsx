@@ -132,7 +132,13 @@ describe('CompanyDirectory v2 views, chips, and compare dock', () => {
     expect(screen.queryByText('Agoda')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: /ทั้งหมด \(4\)/ }));
-    await user.click(screen.getByRole('button', { name: 'เบี้ยเลี้ยง ≥ 800฿' }));
+    await user.click(screen.getByRole('button', { name: /ส่งใน 30 วัน \(2\)/ }));
+    expect(screen.getByText('Agoda')).toBeInTheDocument();
+    expect(screen.getByText('LMWN')).toBeInTheDocument();
+    expect(screen.queryByText('KBTG')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /ทั้งหมด \(4\)/ }));
+    await user.click(screen.getByRole('button', { name: 'Hybrid / Remote' }));
     expect(screen.getByText('Agoda')).toBeInTheDocument();
     expect(screen.getByText('LMWN')).toBeInTheDocument();
     expect(screen.queryByText('KBTG')).not.toBeInTheDocument();

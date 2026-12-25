@@ -101,7 +101,6 @@ export function CompanyDirectory({
   const [query, setQuery] = useState(filters.query);
   const debounced = useDebouncedValue(query);
   const [viewMode, setViewMode] = useState<CompanyViewMode>('cards');
-  const [minAllowanceChip, setMinAllowanceChip] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('applicationDeadline');
   const [columns, setColumns] = useState<ColumnVisibility>(DEFAULT_COLUMNS);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -118,22 +117,10 @@ export function CompanyDirectory({
     [debounced, filters],
   );
 
-  const filtered = useMemo(() => {
-    const base = sortCompanies(
-      filterCompanies(records, effective),
-      sortKey,
-      'asc',
-    );
-    if (!minAllowanceChip) return base;
-    return base.filter((record) => {
-      if (record.allowanceAmount === null || record.allowanceAmount === '')
-        return false;
-      const amount = Number(record.allowanceAmount);
-      if (record.allowanceUnit === 'เดือน') return amount >= 16000;
-      if (record.allowanceUnit === 'วัน') return amount >= 800;
-      return amount >= 800;
-    });
-  }, [records, effective, sortKey, minAllowanceChip]);
+  const filtered = useMemo(
+    () => sortCompanies(filterCompanies(records, effective), sortKey, 'asc'),
+    [records, effective, sortKey],
+  );
 
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, pages);
@@ -180,7 +167,6 @@ export function CompanyDirectory({
   const resetAll = () => {
     setQuery('');
     setFilters(initialFilters);
-    setMinAllowanceChip(false);
     setPage(1);
   };
 
@@ -193,8 +179,7 @@ export function CompanyDirectory({
     filters.evidenceLevels.length > 0 ||
     filters.locations.length > 0 ||
     filters.workModes.length > 0 ||
-    filters.deadline !== 'all' ||
-    minAllowanceChip;
+    filters.deadline !== 'all';
 
   return (
     <div id="company-directory" className="flex flex-col gap-4 lg:gap-5">
@@ -224,11 +209,6 @@ export function CompanyDirectory({
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         onAdd={onAdd}
-        minAllowanceChip={minAllowanceChip}
-        onToggleMinAllowanceChip={() => {
-          setMinAllowanceChip((prev) => !prev);
-          setPage(1);
-        }}
       />
 
       <output className="sr-only" aria-live="polite" aria-atomic="true">

@@ -75,8 +75,6 @@ type Props = {
   viewMode?: CompanyViewMode;
   onViewModeChange?: (mode: CompanyViewMode) => void;
   onAdd?: () => void;
-  minAllowanceChip?: boolean;
-  onToggleMinAllowanceChip?: () => void;
 };
 
 export function CompanyToolbar({
@@ -95,8 +93,6 @@ export function CompanyToolbar({
   viewMode = 'cards',
   onViewModeChange,
   onAdd,
-  minAllowanceChip = false,
-  onToggleMinAllowanceChip,
 }: Props) {
   const desktopSearchRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
@@ -141,8 +137,7 @@ export function CompanyToolbar({
     filters.evidenceLevels.length +
     filters.locations.length +
     filters.workModes.length +
-    (filters.deadline === 'all' ? 0 : 1) +
-    (minAllowanceChip ? 1 : 0);
+    (filters.deadline === 'all' ? 0 : 1);
 
   const isAllActive = activeCount === 0;
   const openCount = records.filter(
@@ -178,7 +173,6 @@ export function CompanyToolbar({
   const hybridWorkModes = options.workModes.filter((m) =>
     /hybrid|remote/i.test(m),
   );
-  const topRoles = options.techRoles.slice(0, 2);
 
   const clearChips = () => {
     onFilters({
@@ -192,9 +186,6 @@ export function CompanyToolbar({
       workModes: [],
       deadline: 'all',
     });
-    if (minAllowanceChip && onToggleMinAllowanceChip) {
-      onToggleMinAllowanceChip();
-    }
   };
 
   const chipClass = (active: boolean) =>
@@ -357,7 +348,7 @@ export function CompanyToolbar({
 
       {/* Row 2: Quick Filter Pill Chips + Detailed Filters Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 min-w-0 max-w-full">
+        <div className="flex items-center gap-2 overflow-x-auto py-1 px-0.5 min-w-0 max-w-full">
           <button
             type="button"
             onClick={clearChips}
@@ -388,6 +379,19 @@ export function CompanyToolbar({
             onClick={() =>
               onFilters({
                 ...filters,
+                deadline: isDeadline30Chip ? 'all' : '30',
+              })
+            }
+            className={chipClass(isDeadline30Chip)}
+          >
+            <span className="tabular-nums">ส่งใน 30 วัน ({deadline30Count})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onFilters({
+                ...filters,
                 userStatuses: isInProgressChip ? [] : ['กำลังดำเนินการ'],
               })
             }
@@ -396,19 +400,6 @@ export function CompanyToolbar({
             <span className="tabular-nums">
               กำลังดำเนินการ ({inProgressCount})
             </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() =>
-              onFilters({
-                ...filters,
-                deadline: isDeadline30Chip ? 'all' : '30',
-              })
-            }
-            className={chipClass(isDeadline30Chip)}
-          >
-            <span className="tabular-nums">ส่งใน 30 วัน ({deadline30Count})</span>
           </button>
 
           {hybridWorkModes.length > 0 && (
@@ -425,37 +416,6 @@ export function CompanyToolbar({
               Hybrid / Remote
             </button>
           )}
-
-          {onToggleMinAllowanceChip && (
-            <button
-              type="button"
-              onClick={onToggleMinAllowanceChip}
-              className={chipClass(minAllowanceChip)}
-            >
-              เบี้ยเลี้ยง ≥ 800฿
-            </button>
-          )}
-
-          {topRoles.map((role) => {
-            const active = filters.techRoles.includes(role);
-            return (
-              <button
-                key={role}
-                type="button"
-                onClick={() =>
-                  onFilters({
-                    ...filters,
-                    techRoles: active
-                      ? filters.techRoles.filter((r) => r !== role)
-                      : [...filters.techRoles, role],
-                  })
-                }
-                className={chipClass(active)}
-              >
-                {role}
-              </button>
-            );
-          })}
         </div>
 
         {/* Desktop Advanced Filters & Columns */}
