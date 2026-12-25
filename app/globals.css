@@ -395,6 +395,46 @@ mark.stitch-highlight {
   from { transform: scaleX(0); }
 }
 
+@keyframes motionModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+
+.stitch-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 24px;
+  border-radius: 9999px;
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 150ms ease-out, border-color 150ms ease-out;
+}
+
+.stitch-toggle[aria-checked='true'] {
+  background-color: var(--accent);
+  border-color: var(--accent);
+}
+
+.stitch-toggle-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background-color: var(--text-secondary);
+  transform: translateX(2px);
+  transition: transform 150ms ease-out, background-color 150ms ease-out;
+}
+
+.stitch-toggle[aria-checked='true'] .stitch-toggle-thumb {
+  transform: translateX(22px);
+  background-color: var(--on-accent);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .motion-page > *,
   .motion-scrim,
@@ -414,6 +454,10 @@ mark.stitch-highlight {
   .animate-drawer-enter,
   .animate-sheet-enter {
     animation: motionSheetIn 220ms var(--ease-state-change) backwards;
+  }
+
+  .animate-modal-enter {
+    animation: motionModalIn 200ms var(--ease-surface-enter) backwards;
   }
 
   .motion-popover {
