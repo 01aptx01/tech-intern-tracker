@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { Button } from '@/frontend/components/ui/button';
+import { CompanyAvatar } from '@/frontend/components/ui/company-avatar';
 import { EmptyState } from '@/frontend/components/ui/empty-state';
 import { Icon } from '@/frontend/components/ui/icon';
 import { useDebouncedValue } from '@/frontend/hooks/use-debounced-value';
@@ -12,17 +13,19 @@ import {
 } from '@/frontend/companies/format';
 import type { CompanyRecord, UserStatus } from '@/shared/types/company';
 import type { CompanyFilters, SortKey } from '@/frontend/companies/filter-types';
+import { CompanyKanban } from './company-kanban';
+import { CompareDock } from './compare-dock';
 import {
   CompanyToolbar,
   DEFAULT_COLUMNS,
   type ColumnVisibility,
+  type CompanyViewMode,
 } from './company-toolbar';
 import {
   MobileFilterSheet,
   type MobileCardExtraFields,
 } from './mobile-filter-sheet';
 import { InlineStatusDropdown, StatusBadge } from './status-badge';
-import { CompanySummary } from './company-summary';
 
 const initialFilters: CompanyFilters = {
   query: '',
@@ -38,6 +41,8 @@ const initialFilters: CompanyFilters = {
 
 function getPrimaryPosition(record: CompanyRecord): string {
   if (record.openPrograms.length > 0) return record.openPrograms[0];
+  if (record.interestedPositions) return record.interestedPositions;
+  if (record.techRoles.length > 0) return record.techRoles.slice(0, 2).join(' / ');
   if (record.business) return record.business;
   return '—';
 }
@@ -48,12 +53,31 @@ function getPrimaryTrack(record: CompanyRecord): string {
   return `${record.techRoles.slice(0, 2).join(' / ')} +${record.techRoles.length - 2}`;
 }
 
+function formatAllowance(record: CompanyRecord): string {
+  if (record.allowanceAmount !== null && record.allowanceAmount !== '') {
+    const amount = Number(record.allowanceAmount).toLocaleString('th-TH');
+    return `${amount} ฿${record.allowanceUnit ? `/${record.allowanceUnit}` : ''}`;
+  }
+  return record.allowance || 'ไม่ระบุ';
+}
+
+function formatLocationMode(record: CompanyRecord): string {
+  const parts = [record.workMode, record.thailandLocation].filter(Boolean);
+  return parts.length > 0 ? parts.join(' · ') : 'ไม่ระบุ';
+}
+
 export interface CompanyDirectoryProps {
   records: CompanyRecord[];
   mutationsDisabled?: boolean;
   onOpen: (record: CompanyRecord) => void;
   onQuickStatus: (record: CompanyRecord, status: UserStatus) => Promise<void>;
   onAdd?: () => void;
+  filters?: CompanyFilters;
+  onFiltersChange?: (next: CompanyFilters) => void;
+  compareIds?: string[];
+  onToggleCompare?: (id: string) => void;
+  onClearCompare?: () => void;
+  onGoToCompare?: () => void;
 }
 
 export function CompanyDirectory({
@@ -62,10 +86,22 @@ export function CompanyDirectory({
   onOpen,
   onQuickStatus,
   onAdd,
+  filters: controlledFilters,
+  onFiltersChange,
+  compareIds = [],
+  onToggleCompare,
+  onClearCompare,
+  onGoToCompare,
 }: CompanyDirectoryProps) {
-  const [query, setQuery] = useState('');
+  const [internalFilters, setInternalFilters] =
+    useState<CompanyFilters>(initialFilters);
+  const filters = controlledFilters ?? internalFilters;
+  const setFilters = onFiltersChange ?? setInternalFilters;
+
+  const [query, setQuery] = useState(filters.query);
   const debounced = useDebouncedValue(query);
-  const [filters, setFilters] = useState<CompanyFilters>(initialFilters);
+  const [viewMode, setViewMode] = useState<CompanyViewMode>('cards');
+  const [minAllowanceChip, setMinAllowanceChip] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>('applicationDeadline');
   const [columns, setColumns] = useState<ColumnVisibility>(DEFAULT_COLUMNS);
   const [savingId, setSavingId] = useState<string | null>(null);
@@ -75,17 +111,29 @@ export function CompanyDirectory({
     contactedAt: false,
   });
   const [page, setPage] = useState(1);
-  const pageSize = 25;
+  const pageSize = 24;
 
   const effective = useMemo(
     () => ({ ...filters, query: debounced }),
     [debounced, filters],
   );
 
-  const filtered = useMemo(
-    () => sortCompanies(filterCompanies(records, effective), sortKey, 'asc'),
-    [records, effective, sortKey],
-  );
+  const filtered = useMemo(() => {
+    const base = sortCompanies(
+      filterCompanies(records, effective),
+      sortKey,
+      'asc',
+    );
+    if (!minAllowanceChip) return base;
+    return base.filter((record) => {
+      if (record.allowanceAmount === null || record.allowanceAmount === '')
+        return false;
+      const amount = Number(record.allowanceAmount);
+      if (record.allowanceUnit === 'เดือน') return amount >= 16000;
+      if (record.allowanceUnit === 'วัน') return amount >= 800;
+      return amount >= 800;
+    });
+  }, [records, effective, sortKey, minAllowanceChip]);
 
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const safePage = Math.min(page, pages);
@@ -132,6 +180,7 @@ export function CompanyDirectory({
   const resetAll = () => {
     setQuery('');
     setFilters(initialFilters);
+    setMinAllowanceChip(false);
     setPage(1);
   };
 
@@ -144,10 +193,11 @@ export function CompanyDirectory({
     filters.evidenceLevels.length > 0 ||
     filters.locations.length > 0 ||
     filters.workModes.length > 0 ||
-    filters.deadline !== 'all';
+    filters.deadline !== 'all' ||
+    minAllowanceChip;
 
   return (
-    <div id="company-directory" className="flex flex-col gap-4 lg:gap-6">
+    <div id="company-directory" className="flex flex-col gap-4 lg:gap-5">
       <CompanyToolbar
         query={query}
         onQuery={(value) => {
@@ -162,6 +212,7 @@ export function CompanyDirectory({
         options={options}
         resultCount={filtered.length}
         total={records.length}
+        records={records}
         sortKey={sortKey}
         onSortKey={(value) => {
           setSortKey(value);
@@ -170,13 +221,21 @@ export function CompanyDirectory({
         columns={columns}
         onColumnsChange={setColumns}
         onOpenMobileFilters={() => setMobileFiltersOpen(true)}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        onAdd={onAdd}
+        minAllowanceChip={minAllowanceChip}
+        onToggleMinAllowanceChip={() => {
+          setMinAllowanceChip((prev) => !prev);
+          setPage(1);
+        }}
       />
 
       <output className="sr-only" aria-live="polite" aria-atomic="true">
         ผลลัพธ์ {filtered.length} จาก {records.length} บริษัท
       </output>
 
-      {visible.length === 0 ? (
+      {filtered.length === 0 ? (
         records.length === 0 ? (
           <EmptyState
             icon="inbox"
@@ -204,13 +263,30 @@ export function CompanyDirectory({
             }
           />
         )
-      ) : (
+      ) : viewMode === 'board' ? (
+        <CompanyKanban
+          records={filtered}
+          compareIds={compareIds}
+          mutationsDisabled={mutationsDisabled}
+          onOpen={onOpen}
+          onQuickStatus={quick}
+          onToggleCompare={onToggleCompare}
+        />
+      ) : viewMode === 'table' ? (
+        /* Table View v2 (R5 / R5B) */
         <>
-          {/* Desktop Table (>= lg) */}
-          <div className="hidden lg:block w-full overflow-x-auto rounded-[12px] bg-surface border border-border">
+          <div className="hidden lg:block w-full overflow-x-auto rounded-[16px] bg-surface border border-border">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-border bg-surface-subtle/50">
+                  {onToggleCompare && (
+                    <th
+                      scope="col"
+                      className="py-3 px-4 font-label text-label-md text-text-secondary w-14 text-center"
+                    >
+                      เทียบ
+                    </th>
+                  )}
                   <th
                     scope="col"
                     className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
@@ -222,17 +298,15 @@ export function CompanyDirectory({
                       scope="col"
                       className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
                     >
-                      ตำแหน่ง
+                      ตำแหน่ง / สายงาน
                     </th>
                   )}
-                  {columns.roles && (
-                    <th
-                      scope="col"
-                      className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
-                    >
-                      สายงาน
-                    </th>
-                  )}
+                  <th
+                    scope="col"
+                    className="py-3 px-4 font-label text-label-md text-text-secondary whitespace-nowrap"
+                  >
+                    เบี้ยเลี้ยง
+                  </th>
                   {columns.announcementStatus && (
                     <th
                       scope="col"
@@ -280,6 +354,7 @@ export function CompanyDirectory({
                   const countdown = formatDeadlineCountdown(
                     record.applicationDeadline,
                   );
+                  const compared = compareIds.includes(record.id);
                   const deadlineColor =
                     countdown?.tone === 'error'
                       ? 'text-on-status-error-bg'
@@ -290,23 +365,40 @@ export function CompanyDirectory({
                   return (
                     <tr
                       key={record.id}
-                      className="hover:bg-surface-subtle/40 transition-colors duration-state-change"
+                      className={`transition-colors duration-state-change ${
+                        compared
+                          ? 'bg-surface-subtle/35 hover:bg-surface-subtle/55'
+                          : 'hover:bg-surface-subtle/40'
+                      }`}
                     >
-                      <td className="py-3 px-4 min-w-[230px] align-top font-body text-body-md font-medium text-text-primary">
+                      {onToggleCompare && (
+                        <td className="py-3 px-4 text-center align-middle">
+                          <input
+                            type="checkbox"
+                            checked={compared}
+                            onChange={() => onToggleCompare(record.id)}
+                            aria-label={`เลือก ${record.companyName} เพื่อเปรียบเทียบ`}
+                            className="stitch-checkbox"
+                          />
+                        </td>
+                      )}
+                      <td className="py-3 px-4 min-w-[200px] align-middle font-body text-body-md font-semibold text-text-primary">
                         <button
                           type="button"
                           onClick={() => onOpen(record)}
-                          className="text-left hover:text-accent transition-colors duration-state-change cursor-pointer"
+                          className="inline-flex items-center gap-2.5 text-left hover:text-accent transition-colors duration-state-change cursor-pointer"
                         >
-                          <Highlight
-                            text={record.companyName}
-                            query={debounced}
-                          />
+                          <CompanyAvatar name={record.companyName} size="sm" />
+                          <span>
+                            <Highlight
+                              text={record.companyName}
+                              query={debounced}
+                            />
+                          </span>
                         </button>
-                        <CompanySummary record={record} />
                       </td>
                       {columns.position && (
-                        <td className="py-3 px-4 font-body text-body-md text-text-secondary max-w-[210px] truncate">
+                        <td className="py-3 px-4 font-body text-body-md text-text-secondary max-w-[240px]">
                           <button
                             type="button"
                             onClick={() => onOpen(record)}
@@ -317,16 +409,16 @@ export function CompanyDirectory({
                               query={debounced}
                             />
                           </button>
+                          {columns.roles && getPrimaryTrack(record) !== '—' && (
+                            <p className="font-label text-label-sm text-text-secondary/80 truncate">
+                              {getPrimaryTrack(record)}
+                            </p>
+                          )}
                         </td>
                       )}
-                      {columns.roles && (
-                        <td className="py-3 px-4 font-label text-label-md text-text-secondary max-w-[130px] truncate">
-                          <Highlight
-                            text={getPrimaryTrack(record)}
-                            query={debounced}
-                          />
-                        </td>
-                      )}
+                      <td className="py-3 px-4 font-label text-label-md tabular-nums whitespace-nowrap text-accent">
+                        {formatAllowance(record)}
+                      </td>
                       {columns.announcementStatus && (
                         <td className="py-3 px-4 whitespace-nowrap">
                           <StatusBadge status={record.announcementStatus} />
@@ -348,7 +440,9 @@ export function CompanyDirectory({
                         <td
                           className={`py-3 px-4 font-label text-label-md tabular-nums whitespace-nowrap ${deadlineColor}`}
                         >
-                          {formatThaiShortDate(record.applicationDeadline)}
+                          {record.applicationDeadline
+                            ? `${formatThaiShortDate(record.applicationDeadline)}${countdown && countdown.days >= 0 && countdown.days <= 30 ? ` (${countdown.days} วัน)` : ''}`
+                            : '—'}
                         </td>
                       )}
                       {columns.contactedAt && (
@@ -374,122 +468,87 @@ export function CompanyDirectory({
             </table>
           </div>
 
-          {/* Mobile 1-col / Tablet 2-col Cards (< lg, Zero Horizontal Scroll) */}
+          {/* Mobile fallback uses clean cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 lg:hidden gap-3">
-            {visible.map((record) => {
-              const countdown = formatDeadlineCountdown(
-                record.applicationDeadline,
-              );
-              const deadlineColor =
-                countdown?.tone === 'error'
-                  ? 'text-on-status-error-bg'
-                  : countdown?.tone === 'warning'
-                    ? 'text-on-status-warning-bg'
-                    : 'text-text-secondary';
-
-              const deadlineSummary = record.applicationDeadline
-                ? countdown && countdown.days <= 7
-                  ? `ปิดรับ ${formatThaiShortDate(record.applicationDeadline)} (${countdown.text})`
-                  : `ปิดรับ ${formatThaiShortDate(record.applicationDeadline)}`
-                : 'ไม่ระบุกำหนดส่ง';
-
-              return (
-                <article
-                  key={record.id}
-                  className="p-4 rounded-[12px] bg-surface border border-border flex flex-col gap-3 transition-colors duration-state-change hover:border-accent/50"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onOpen(record)}
-                    className="flex items-start justify-between gap-2 text-left cursor-pointer w-full"
-                  >
-                    <div className="flex flex-col min-w-0">
-                      <h2 className="font-title text-title-lg text-text-primary truncate">
-                        <Highlight
-                          text={record.companyName}
-                          query={debounced}
-                        />
-                      </h2>
-                      <p className="font-body text-body-md text-text-secondary truncate">
-                        <Highlight
-                          text={getPrimaryPosition(record)}
-                          query={debounced}
-                        />
-                      </p>
-                    </div>
-                    <StatusBadge status={record.announcementStatus} />
-                  </button>
-
-                  <CompanySummary record={record} />
-                  {(extraFields.followUpAt || extraFields.contactedAt) && (
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 font-label text-label-sm text-text-secondary tabular-nums">
-                      {extraFields.followUpAt && (
-                        <span>
-                          ติดตาม: {formatThaiShortDate(record.followUpAt)}
-                        </span>
-                      )}
-                      {extraFields.contactedAt && (
-                        <span>
-                          ติดต่อ: {formatThaiShortDate(record.contactedAt)}
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
-                    <span
-                      className={`font-label text-label-md tabular-nums ${deadlineColor}`}
-                    >
-                      {deadlineSummary}
-                    </span>
-                    <InlineStatusDropdown
-                      companyName={record.companyName}
-                      value={record.userStatus}
-                      disabled={mutationsDisabled}
-                      saving={savingId === record.id}
-                      size="card"
-                      onChange={(next) => void quick(record, next)}
-                    />
-                  </div>
-                </article>
-              );
-            })}
+            {visible.map((record) => (
+              <CompanySpotlightCard
+                key={record.id}
+                record={record}
+                debounced={debounced}
+                compared={compareIds.includes(record.id)}
+                mutationsDisabled={mutationsDisabled}
+                saving={savingId === record.id}
+                extraFields={extraFields}
+                onOpen={onOpen}
+                onQuick={quick}
+                onToggleCompare={onToggleCompare}
+              />
+            ))}
           </div>
-
-          {/* Pagination when > 1 page */}
-          {pages > 1 && (
-            <footer className="flex items-center justify-between gap-3 pt-1">
-              <p className="font-label text-label-md text-text-secondary tabular-nums">
-                แสดง {(safePage - 1) * pageSize + 1}–
-                {Math.min(safePage * pageSize, filtered.length)} จาก{' '}
-                {filtered.length} บริษัท
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={safePage === 1}
-                  onClick={() => setPage((value) => Math.max(1, value - 1))}
-                  aria-label="หน้าก่อนหน้า"
-                  className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-border bg-surface text-text-primary hover:bg-surface-subtle disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <Icon name="chevron_left" size={20} />
-                </button>
-                <span className="font-label text-label-md text-text-secondary tabular-nums px-2">
-                  {safePage} / {pages}
-                </span>
-                <button
-                  type="button"
-                  disabled={safePage === pages}
-                  onClick={() => setPage((value) => Math.min(pages, value + 1))}
-                  aria-label="หน้าถัดไป"
-                  className="inline-flex items-center justify-center w-11 h-11 rounded-[8px] border border-border bg-surface text-text-primary hover:bg-surface-subtle disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <Icon name="chevron_right" size={20} />
-                </button>
-              </div>
-            </footer>
-          )}
         </>
+      ) : (
+        /* Spotlight Card Grid View (R1 / R4 — default) */
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          {visible.map((record) => (
+            <CompanySpotlightCard
+              key={record.id}
+              record={record}
+              debounced={debounced}
+              compared={compareIds.includes(record.id)}
+              mutationsDisabled={mutationsDisabled}
+              saving={savingId === record.id}
+              extraFields={extraFields}
+              onOpen={onOpen}
+              onQuick={quick}
+              onToggleCompare={onToggleCompare}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Pagination when > 1 page */}
+      {viewMode !== 'board' && pages > 1 && (
+        <footer className="flex items-center justify-between gap-3 pt-1">
+          <p className="font-label text-label-md text-text-secondary tabular-nums">
+            แสดง {(safePage - 1) * pageSize + 1}–
+            {Math.min(safePage * pageSize, filtered.length)} จาก{' '}
+            {filtered.length} บริษัท
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={safePage === 1}
+              onClick={() => setPage((value) => Math.max(1, value - 1))}
+              aria-label="หน้าก่อนหน้า"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-[10px] border border-border bg-surface text-text-primary hover:bg-surface-subtle disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              <Icon name="chevron_left" size={20} />
+            </button>
+            <span className="font-label text-label-md text-text-secondary tabular-nums px-2">
+              {safePage} / {pages}
+            </span>
+            <button
+              type="button"
+              disabled={safePage === pages}
+              onClick={() => setPage((value) => Math.min(pages, value + 1))}
+              aria-label="หน้าถัดไป"
+              className="inline-flex items-center justify-center w-11 h-11 rounded-[10px] border border-border bg-surface text-text-primary hover:bg-surface-subtle disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
+            >
+              <Icon name="chevron_right" size={20} />
+            </button>
+          </div>
+        </footer>
+      )}
+
+      {/* Floating Compare Dock */}
+      {onToggleCompare && onClearCompare && onGoToCompare && (
+        <CompareDock
+          records={records}
+          selectedIds={compareIds}
+          onRemove={onToggleCompare}
+          onClear={onClearCompare}
+          onCompare={onGoToCompare}
+        />
       )}
 
       <MobileFilterSheet
@@ -512,6 +571,147 @@ export function CompanyDirectory({
         onClearAll={resetAll}
       />
     </div>
+  );
+}
+
+function CompanySpotlightCard({
+  record,
+  debounced,
+  compared,
+  mutationsDisabled,
+  saving,
+  extraFields,
+  onOpen,
+  onQuick,
+  onToggleCompare,
+}: {
+  record: CompanyRecord;
+  debounced: string;
+  compared: boolean;
+  mutationsDisabled: boolean;
+  saving: boolean;
+  extraFields: MobileCardExtraFields;
+  onOpen: (record: CompanyRecord) => void;
+  onQuick: (record: CompanyRecord, status: UserStatus) => Promise<void>;
+  onToggleCompare?: (id: string) => void;
+}) {
+  const countdown = formatDeadlineCountdown(record.applicationDeadline);
+  const showDeadlineTile = Boolean(record.applicationDeadline);
+  const allowanceText = formatAllowance(record);
+  const hasAllowance =
+    (record.allowanceAmount !== null && record.allowanceAmount !== '') ||
+    Boolean(record.allowance);
+
+  const deadlineValueColor =
+    countdown?.tone === 'error'
+      ? 'text-on-status-error-bg'
+      : countdown?.tone === 'warning'
+        ? 'text-on-status-warning-bg'
+        : 'text-text-primary';
+
+  return (
+    <article
+      className={`rounded-[16px] bg-surface border p-4 lg:p-5 flex flex-col gap-3.5 transition-colors duration-state-change ${
+        compared
+          ? 'border-accent ring-1 ring-accent/40'
+          : 'border-border hover:border-accent/60'
+      }`}
+    >
+      {/* Header: Avatar + Company/Position + Announcement Badge */}
+      <button
+        type="button"
+        onClick={() => onOpen(record)}
+        className="flex items-start justify-between gap-2.5 text-left cursor-pointer w-full min-w-0"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <CompanyAvatar name={record.companyName} size="md" />
+          <div className="flex flex-col min-w-0">
+            <h2 className="font-title text-[16px] leading-[22px] font-semibold text-text-primary truncate">
+              <Highlight text={record.companyName} query={debounced} />
+            </h2>
+            <p className="font-label text-label-sm text-text-secondary truncate">
+              <Highlight text={getPrimaryPosition(record)} query={debounced} />
+            </p>
+          </div>
+        </div>
+        <StatusBadge status={record.announcementStatus} />
+      </button>
+
+      {/* Recessed 2-Tile Info Block */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <div className="rounded-[10px] bg-canvas/70 border border-border/60 px-3 py-2.5 flex flex-col gap-0.5 min-w-0">
+          <span className="font-label text-[11px] leading-[14px] text-text-secondary">
+            เบี้ยเลี้ยง
+          </span>
+          <span
+            className={`font-label text-label-md font-semibold tabular-nums truncate ${
+              hasAllowance ? 'text-accent' : 'text-text-secondary'
+            }`}
+            title={allowanceText}
+          >
+            {allowanceText}
+          </span>
+        </div>
+
+        <div className="rounded-[10px] bg-canvas/70 border border-border/60 px-3 py-2.5 flex flex-col gap-0.5 min-w-0">
+          <span className="font-label text-[11px] leading-[14px] text-text-secondary">
+            {showDeadlineTile ? 'กำหนดส่ง' : 'รูปแบบ & ที่ตั้ง'}
+          </span>
+          {showDeadlineTile ? (
+            <span
+              className={`font-label text-label-md font-medium tabular-nums truncate ${deadlineValueColor}`}
+            >
+              {formatThaiShortDate(record.applicationDeadline)}
+              {countdown && countdown.days >= 0 && countdown.days <= 30
+                ? ` · อีก ${countdown.days} วัน`
+                : ''}
+            </span>
+          ) : (
+            <span className="font-label text-label-md font-medium text-text-primary truncate">
+              {formatLocationMode(record)}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {(extraFields.followUpAt || extraFields.contactedAt) && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 font-label text-label-sm text-text-secondary tabular-nums">
+          {extraFields.followUpAt && (
+            <span>ติดตาม: {formatThaiShortDate(record.followUpAt)}</span>
+          )}
+          {extraFields.contactedAt && (
+            <span>ติดต่อ: {formatThaiShortDate(record.contactedAt)}</span>
+          )}
+        </div>
+      )}
+
+      {/* Footer: Inline Status Dropdown + Compare Toggle Button */}
+      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border">
+        <InlineStatusDropdown
+          companyName={record.companyName}
+          value={record.userStatus}
+          disabled={mutationsDisabled}
+          saving={saving}
+          size="table"
+          onChange={(next) => void onQuick(record, next)}
+        />
+
+        {onToggleCompare && (
+          <button
+            type="button"
+            aria-pressed={compared}
+            onClick={() => onToggleCompare(record.id)}
+            className={`inline-flex items-center gap-1 min-h-8 px-3 rounded-full font-label text-label-sm whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-state-change border ${
+              compared
+                ? 'bg-accent text-on-accent border-accent'
+                : 'bg-transparent border-border text-text-secondary hover:border-accent/60 hover:text-text-primary'
+            }`}
+          >
+            <span>{compared ? '✓ เลือกเทียบ' : '+ เทียบ'}</span>
+          </button>
+        )}
+      </div>
+    </article>
   );
 }
 

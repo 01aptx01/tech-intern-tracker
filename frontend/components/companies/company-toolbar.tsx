@@ -1,16 +1,25 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/frontend/components/ui/button';
 import { DropdownMenu } from '@/frontend/components/ui/dropdown-menu';
 import { Icon } from '@/frontend/components/ui/icon';
 import { SelectInput } from '@/frontend/components/ui/input';
+import { daysUntil } from '@/shared/companies/analytics';
 import {
   announcementStatuses,
   userStatusValues,
   type AnnouncementStatus,
+  type CompanyRecord,
   type UserStatus,
 } from '@/shared/types/company';
-import type { CompanyFilters, DeadlineFilter, SortKey } from '@/frontend/companies/filter-types';
+import type {
+  CompanyFilters,
+  DeadlineFilter,
+  SortKey,
+} from '@/frontend/companies/filter-types';
+
+export type CompanyViewMode = 'cards' | 'table' | 'board';
 
 export interface ColumnVisibility {
   position: boolean;
@@ -57,11 +66,17 @@ type Props = {
   options: Options;
   resultCount: number;
   total: number;
+  records?: CompanyRecord[];
   sortKey?: SortKey;
   onSortKey?: (value: SortKey) => void;
   columns?: ColumnVisibility;
   onColumnsChange?: (next: ColumnVisibility) => void;
   onOpenMobileFilters?: () => void;
+  viewMode?: CompanyViewMode;
+  onViewModeChange?: (mode: CompanyViewMode) => void;
+  onAdd?: () => void;
+  minAllowanceChip?: boolean;
+  onToggleMinAllowanceChip?: () => void;
 };
 
 export function CompanyToolbar({
@@ -70,15 +85,23 @@ export function CompanyToolbar({
   filters,
   onFilters,
   options,
+  total,
+  records = [],
   sortKey = 'applicationDeadline',
   onSortKey,
   columns = DEFAULT_COLUMNS,
   onColumnsChange,
   onOpenMobileFilters,
+  viewMode = 'cards',
+  onViewModeChange,
+  onAdd,
+  minAllowanceChip = false,
+  onToggleMinAllowanceChip,
 }: Props) {
   const desktopSearchRef = useRef<HTMLInputElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
   const [columnMenuOpen, setColumnMenuOpen] = useState(false);
+  const [moreFiltersOpen, setMoreFiltersOpen] = useState(false);
 
   useEffect(() => {
     const listener = (event: KeyboardEvent) => {
@@ -118,9 +141,78 @@ export function CompanyToolbar({
     filters.evidenceLevels.length +
     filters.locations.length +
     filters.workModes.length +
-    (filters.deadline === 'all' ? 0 : 1);
+    (filters.deadline === 'all' ? 0 : 1) +
+    (minAllowanceChip ? 1 : 0);
 
-  const visibleColumnCount = 1 + Object.values(columns).filter(Boolean).length;
+  const isAllActive = activeCount === 0;
+  const openCount = records.filter(
+    (r) =>
+      r.announcementStatus === 'เปิดรับ' || r.announcementStatus === 'Rolling',
+  ).length;
+  const inProgressCount = records.filter(
+    (r) => r.userStatus === 'กำลังดำเนินการ',
+  ).length;
+  const deadline30Count = records.filter((r) => {
+    const d = daysUntil(r.applicationDeadline);
+    return (
+      (r.announcementStatus === 'เปิดรับ' ||
+        r.announcementStatus === 'Rolling') &&
+      d !== null &&
+      d >= 0 &&
+      d <= 30
+    );
+  }).length;
+
+  const isOpenChip =
+    filters.announcementStatuses.length === 2 &&
+    filters.announcementStatuses.includes('เปิดรับ') &&
+    filters.announcementStatuses.includes('Rolling');
+  const isInProgressChip =
+    filters.userStatuses.length === 1 &&
+    filters.userStatuses[0] === 'กำลังดำเนินการ';
+  const isDeadline30Chip = filters.deadline === '30';
+  const isHybridChip =
+    filters.workModes.length > 0 &&
+    filters.workModes.some((m) => /hybrid|remote/i.test(m));
+
+  const hybridWorkModes = options.workModes.filter((m) =>
+    /hybrid|remote/i.test(m),
+  );
+  const topRoles = options.techRoles.slice(0, 2);
+
+  const clearChips = () => {
+    onFilters({
+      ...filters,
+      announcementStatuses: [],
+      userStatuses: [],
+      techRoles: [],
+      programTypes: [],
+      evidenceLevels: [],
+      locations: [],
+      workModes: [],
+      deadline: 'all',
+    });
+    if (minAllowanceChip && onToggleMinAllowanceChip) {
+      onToggleMinAllowanceChip();
+    }
+  };
+
+  const chipClass = (active: boolean) =>
+    `inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-label text-label-sm whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-state-change border ${
+      active
+        ? 'bg-accent text-on-accent border-accent'
+        : 'bg-surface text-text-secondary border-border hover:border-accent/60 hover:text-text-primary'
+    }`;
+
+  const viewModes: readonly {
+    id: CompanyViewMode;
+    label: string;
+    icon: string;
+  }[] = [
+    { id: 'cards', label: 'การ์ด', icon: 'grid_view' },
+    { id: 'table', label: 'ตาราง', icon: 'table_rows' },
+    { id: 'board', label: 'บอร์ด', icon: 'view_kanban' },
+  ];
 
   const selectedRole = filters.techRoles[0] ?? '';
   const selectedAnnouncement = filters.announcementStatuses[0] ?? '';
@@ -128,6 +220,73 @@ export function CompanyToolbar({
 
   return (
     <section aria-label="ค้นหาและตัวกรอง" className="flex flex-col gap-3">
+      {/* Row 1: Spotlight Search + View Switcher + Add Button (Desktop) */}
+      <div className="hidden lg:flex items-center gap-3">
+        <label className="relative flex items-center flex-1 min-w-0">
+          <Icon
+            name="search"
+            size={20}
+            className="text-text-secondary absolute left-4 pointer-events-none"
+          />
+          <input
+            ref={desktopSearchRef}
+            type="text"
+            inputMode="search"
+            value={query}
+            onChange={(event) => onQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') onQuery('');
+            }}
+            placeholder="Spotlight Search — ค้นหาบริษัท ตำแหน่ง สายงาน หรือเบี้ยเลี้ยง..."
+            aria-label="ค้นหาบริษัท"
+            className="w-full min-h-12 pl-11 pr-16 rounded-[12px] border border-border bg-surface text-body-md text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+          />
+          <kbd
+            aria-hidden="true"
+            className="absolute right-3.5 px-2 py-0.5 rounded-[6px] border border-border bg-canvas font-label text-label-sm text-text-secondary pointer-events-none"
+          >
+            ⌘ K
+          </kbd>
+        </label>
+
+        {onViewModeChange && (
+          <fieldset className="inline-flex items-center p-1 rounded-[12px] border border-border bg-surface gap-1 shrink-0 m-0">
+            <legend className="sr-only">รูปแบบการแสดงผล</legend>
+            {viewModes.map((mode) => {
+              const active = viewMode === mode.id;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onViewModeChange(mode.id)}
+                  className={`inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-[9px] font-label text-label-md whitespace-nowrap cursor-pointer transition-colors duration-state-change ${
+                    active
+                      ? 'bg-accent text-on-accent'
+                      : 'text-text-secondary hover:text-text-primary hover:bg-surface-subtle'
+                  }`}
+                >
+                  <Icon name={mode.icon} size={16} />
+                  <span>{mode.label}</span>
+                </button>
+              );
+            })}
+          </fieldset>
+        )}
+
+        {onAdd && (
+          <Button
+            variant="primary"
+            size="md"
+            icon="add"
+            onClick={onAdd}
+            className="min-h-12 px-5 shrink-0"
+          >
+            เพิ่มบริษัท
+          </Button>
+        )}
+      </div>
+
       {/* Mobile / Tablet Search & Filter Trigger (< lg) */}
       <div className="flex lg:hidden items-center gap-2">
         <label className="relative flex items-center flex-1 min-w-0">
@@ -147,14 +306,14 @@ export function CompanyToolbar({
             }}
             placeholder="ค้นหาบริษัทหรือตำแหน่ง..."
             aria-label="ค้นหาบริษัท (มือถือ)"
-            className="w-full min-h-11 pl-10 pr-3 rounded-[8px] border border-border bg-surface text-body-md text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
+            className="w-full min-h-11 pl-10 pr-3 rounded-[10px] border border-border bg-surface text-body-md text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
           />
         </label>
         <button
           type="button"
           onClick={onOpenMobileFilters}
           aria-label="กรองและเรียงลำดับ"
-          className={`inline-flex items-center justify-center gap-1 min-h-11 px-3 rounded-[8px] border bg-surface font-label text-label-md shrink-0 cursor-pointer transition-colors duration-state-change ${
+          className={`inline-flex items-center justify-center gap-1 min-h-11 px-3 rounded-[10px] border bg-surface font-label text-label-md shrink-0 cursor-pointer transition-colors duration-state-change ${
             activeCount > 0
               ? 'border-accent text-accent'
               : 'border-border text-text-primary hover:bg-surface-subtle'
@@ -170,35 +329,209 @@ export function CompanyToolbar({
         </button>
       </div>
 
-      {/* Desktop Toolbar (>= lg): single row at 1440px */}
-      <div className="hidden lg:flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-          <label className="relative flex items-center min-w-[190px] flex-1 max-w-[270px]">
-            <Icon
-              name="search"
-              size={20}
-              className="text-text-secondary absolute left-3 pointer-events-none"
-            />
-            <input
-              ref={desktopSearchRef}
-              type="text"
-              inputMode="search"
-              value={query}
-              onChange={(event) => onQuery(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Escape') onQuery('');
-              }}
-              placeholder="ค้นหาชื่อบริษัทหรือตำแหน่ง..."
-              aria-label="ค้นหาบริษัท"
-              className="w-full min-h-11 pl-10 pr-3 rounded-[8px] border border-border bg-surface text-body-md text-text-primary placeholder:text-text-secondary focus:outline-none focus:border-accent focus:ring-1 focus:ring-accent"
-            />
-          </label>
+      {/* Mobile View Switcher */}
+      {onViewModeChange && (
+        <fieldset className="flex lg:hidden items-center p-1 rounded-[10px] border border-border bg-surface gap-1 m-0">
+          <legend className="sr-only">รูปแบบการแสดงผล (มือถือ)</legend>
+          {viewModes.map((mode) => {
+            const active = viewMode === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onViewModeChange(mode.id)}
+                className={`flex-1 inline-flex items-center justify-center gap-1.5 min-h-9 rounded-[8px] font-label text-label-sm cursor-pointer transition-colors duration-state-change ${
+                  active
+                    ? 'bg-accent text-on-accent'
+                    : 'text-text-secondary hover:text-text-primary'
+                }`}
+              >
+                <Icon name={mode.icon} size={16} />
+                <span>{mode.label}</span>
+              </button>
+            );
+          })}
+        </fieldset>
+      )}
 
+      {/* Row 2: Quick Filter Pill Chips + Detailed Filters Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 min-w-0 max-w-full">
+          <button
+            type="button"
+            onClick={clearChips}
+            className={chipClass(isAllActive)}
+          >
+            <span className="tabular-nums">ทั้งหมด ({total})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onFilters({
+                ...filters,
+                announcementStatuses: isOpenChip ? [] : ['เปิดรับ', 'Rolling'],
+              })
+            }
+            className={chipClass(isOpenChip)}
+          >
+            <span
+              aria-hidden="true"
+              className={`w-1.5 h-1.5 rounded-full ${isOpenChip ? 'bg-on-accent' : 'bg-accent'}`}
+            />
+            <span className="tabular-nums">กำลังเปิดรับ ({openCount})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onFilters({
+                ...filters,
+                userStatuses: isInProgressChip ? [] : ['กำลังดำเนินการ'],
+              })
+            }
+            className={chipClass(isInProgressChip)}
+          >
+            <span className="tabular-nums">
+              กำลังดำเนินการ ({inProgressCount})
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              onFilters({
+                ...filters,
+                deadline: isDeadline30Chip ? 'all' : '30',
+              })
+            }
+            className={chipClass(isDeadline30Chip)}
+          >
+            <span className="tabular-nums">ส่งใน 30 วัน ({deadline30Count})</span>
+          </button>
+
+          {hybridWorkModes.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                onFilters({
+                  ...filters,
+                  workModes: isHybridChip ? [] : hybridWorkModes,
+                })
+              }
+              className={chipClass(isHybridChip)}
+            >
+              Hybrid / Remote
+            </button>
+          )}
+
+          {onToggleMinAllowanceChip && (
+            <button
+              type="button"
+              onClick={onToggleMinAllowanceChip}
+              className={chipClass(minAllowanceChip)}
+            >
+              เบี้ยเลี้ยง ≥ 800฿
+            </button>
+          )}
+
+          {topRoles.map((role) => {
+            const active = filters.techRoles.includes(role);
+            return (
+              <button
+                key={role}
+                type="button"
+                onClick={() =>
+                  onFilters({
+                    ...filters,
+                    techRoles: active
+                      ? filters.techRoles.filter((r) => r !== role)
+                      : [...filters.techRoles, role],
+                  })
+                }
+                className={chipClass(active)}
+              >
+                {role}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Desktop Advanced Filters & Columns */}
+        <div className="hidden lg:flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            aria-expanded={moreFiltersOpen}
+            onClick={() => setMoreFiltersOpen((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 min-h-9 px-3 rounded-[10px] border font-label text-label-sm cursor-pointer transition-colors duration-state-change ${
+              moreFiltersOpen
+                ? 'border-accent bg-surface-subtle text-accent'
+                : 'border-border bg-surface text-text-secondary hover:text-text-primary'
+            }`}
+          >
+            <Icon name="tune" size={16} />
+            <span>ตัวกรองและเรียง</span>
+          </button>
+
+          {viewMode === 'table' && onColumnsChange && (
+            <DropdownMenu
+              open={columnMenuOpen}
+              onOpenChange={setColumnMenuOpen}
+              align="right"
+              widthClass="w-56"
+              menuLabel="เลือกคอลัมน์ที่จะแสดง"
+              trigger={({ ref, onClick, ...aria }) => (
+                <button
+                  ref={ref}
+                  type="button"
+                  onClick={onClick}
+                  className={`inline-flex items-center gap-1.5 min-h-9 px-3 rounded-[10px] border bg-surface font-label text-label-sm cursor-pointer transition-colors duration-state-change ${
+                    columnMenuOpen
+                      ? 'border-accent text-accent'
+                      : 'border-border text-text-secondary hover:text-text-primary'
+                  }`}
+                  {...aria}
+                >
+                  <Icon name="view_column" size={16} />
+                  <span>คอลัมน์</span>
+                </button>
+              )}
+            >
+              {(Object.keys(COLUMN_LABELS) as (keyof ColumnVisibility)[]).map(
+                (key) => (
+                  <label
+                    key={key}
+                    className="flex items-center gap-2.5 px-3 py-2 rounded-[8px] hover:bg-surface-subtle font-label text-label-md text-text-primary cursor-pointer"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={columns[key]}
+                      onChange={(event) =>
+                        onColumnsChange({
+                          ...columns,
+                          [key]: event.target.checked,
+                        })
+                      }
+                      className="stitch-checkbox"
+                    />
+                    <span>{COLUMN_LABELS[key]}</span>
+                  </label>
+                ),
+              )}
+            </DropdownMenu>
+          )}
+        </div>
+      </div>
+
+      {/* Expandable Desktop Detailed Filter Row */}
+      {moreFiltersOpen && (
+        <div className="hidden lg:flex flex-wrap items-center gap-2 p-3 rounded-[12px] bg-surface border border-border">
           <SelectInput
             compact
             aria-label="กรองตามสายงาน"
             value={selectedRole}
-            className="max-w-[132px]"
+            className="min-w-[140px]"
             onChange={(event) =>
               onFilters({
                 ...filters,
@@ -218,7 +551,7 @@ export function CompanyToolbar({
             compact
             aria-label="กรองตามสถานะประกาศ"
             value={selectedAnnouncement}
-            className="max-w-[132px]"
+            className="min-w-[150px]"
             onChange={(event) =>
               onFilters({
                 ...filters,
@@ -240,7 +573,7 @@ export function CompanyToolbar({
             compact
             aria-label="กรองตามสถานะสมัคร"
             value={selectedUserStatus}
-            className="max-w-[152px]"
+            className="min-w-[165px]"
             onChange={(event) =>
               onFilters({
                 ...filters,
@@ -260,9 +593,9 @@ export function CompanyToolbar({
 
           <SelectInput
             compact
-            aria-label="ช่วงกำหนดส่ง"
+            aria-label="กรองตามกำหนดส่ง"
             value={filters.deadline}
-            className="max-w-[136px]"
+            className="min-w-[150px]"
             onChange={(event) =>
               onFilters({
                 ...filters,
@@ -274,99 +607,26 @@ export function CompanyToolbar({
             <option value="7">ภายใน 7 วัน</option>
             <option value="14">ภายใน 14 วัน</option>
             <option value="30">ภายใน 30 วัน</option>
-            <option value="overdue">เกินกำหนด</option>
-            <option value="none">ไม่มีกำหนดส่ง</option>
+            <option value="overdue">เลยกำหนดแล้ว</option>
+            <option value="none">ไม่ระบุกำหนดส่ง</option>
           </SelectInput>
-        </div>
 
-        <div className="flex items-center gap-2 shrink-0">
           {onSortKey && (
             <SelectInput
               compact
               aria-label="เรียงลำดับ"
               value={sortKey}
-              className="max-w-[172px]"
+              className="min-w-[175px] ml-auto"
               onChange={(event) => onSortKey(event.target.value as SortKey)}
             >
               <option value="applicationDeadline">เรียง: กำหนดส่งใกล้สุด</option>
-              <option value="companyName">เรียง: ชื่อบริษัท (A-Z)</option>
-              <option value="followUpAt">เรียง: วันติดตาม</option>
-              <option value="default">เรียง: สถานะประกาศ</option>
+              <option value="followUpAt">เรียง: วันที่ติดตามใกล้สุด</option>
+              <option value="companyName">เรียง: ชื่อบริษัท (ก-ฮ)</option>
+              <option value="announcementStatus">เรียง: สถานะประกาศ</option>
             </SelectInput>
           )}
-
-          {onColumnsChange && (
-            <DropdownMenu
-              open={columnMenuOpen}
-              onOpenChange={setColumnMenuOpen}
-              align="right"
-              widthClass="w-52"
-              menuLabel="เลือกคอลัมน์ที่แสดง"
-              trigger={({ ref, onClick, ...aria }) => (
-                <button
-                  ref={ref}
-                  type="button"
-                  onClick={onClick}
-                  className={`inline-flex items-center gap-1.5 min-h-11 px-3 rounded-[8px] border bg-surface font-label text-label-md transition-colors duration-state-change cursor-pointer ${
-                    columnMenuOpen
-                      ? 'border-accent text-accent'
-                      : 'border-border text-text-primary hover:bg-surface-subtle'
-                  }`}
-                  {...aria}
-                >
-                  <Icon name="view_column" size={18} />
-                  <span className="tabular-nums">
-                    คอลัมน์ ({visibleColumnCount}/8)
-                  </span>
-                </button>
-              )}
-            >
-              <div className="px-2 py-1.5 flex items-center justify-between border-b border-border mb-1">
-                <span className="font-label text-label-sm text-text-secondary">
-                  แสดงคอลัมน์
-                </span>
-                <button
-                  type="button"
-                  onClick={() => onColumnsChange(DEFAULT_COLUMNS)}
-                  className="font-label text-label-sm text-accent hover:underline cursor-pointer"
-                >
-                  ทั้งหมด
-                </button>
-              </div>
-              <label className="flex items-center justify-between px-2.5 py-2 rounded-[8px] text-text-secondary font-label text-label-md opacity-70 cursor-not-allowed">
-                <span>บริษัท</span>
-                <input
-                  type="checkbox"
-                  checked
-                  disabled
-                  className="stitch-checkbox"
-                />
-              </label>
-              {(Object.keys(COLUMN_LABELS) as (keyof ColumnVisibility)[]).map(
-                (key) => (
-                  <label
-                    key={key}
-                    className="flex items-center justify-between px-2.5 py-2 rounded-[8px] text-text-primary hover:bg-surface-subtle font-label text-label-md cursor-pointer"
-                  >
-                    <span>{COLUMN_LABELS[key]}</span>
-                    <input
-                      type="checkbox"
-                      checked={columns[key]}
-                      onChange={(event) =>
-                        onColumnsChange({
-                          ...columns,
-                          [key]: event.target.checked,
-                        })
-                      }
-                      className="stitch-checkbox"
-                    />
-                  </label>
-                ),
-              )}
-            </DropdownMenu>
-          )}
         </div>
-      </div>
+      )}
     </section>
   );
 }
