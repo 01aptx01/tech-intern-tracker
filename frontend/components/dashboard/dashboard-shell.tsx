@@ -2,11 +2,11 @@
 
 import type { ReactNode } from 'react';
 import type { CompaniesClient } from '@/frontend/api/companies';
-import { CompareView } from '@/frontend/components/companies/compare-view';
-import { FollowUpPanel } from './follow-up-panel';
-import { MilestonePanel } from './milestone-panel';
+import { CompanyDetailModal } from '@/frontend/components/companies/company-detail-modal';
 import { CompanyDirectory } from '@/frontend/components/companies/company-directory';
 import { CompanyForm } from '@/frontend/components/companies/company-form';
+import { CompareView } from '@/frontend/components/companies/compare-view';
+import { DeleteConfirmModal } from '@/frontend/components/companies/delete-confirm-modal';
 import { AppSidebar } from '@/frontend/components/layout/app-sidebar';
 import { MobileBottomNav } from '@/frontend/components/layout/mobile-bottom-nav';
 import type { AppTab } from '@/frontend/components/layout/navigation-types';
@@ -16,12 +16,12 @@ import { FileLockAlert } from '@/frontend/components/sync/file-lock-alert';
 import { Button } from '@/frontend/components/ui/button';
 import { Icon } from '@/frontend/components/ui/icon';
 import { Toast } from '@/frontend/components/ui/toast';
-import type { CompaniesResponse } from '@/shared/types/api';
 import { emptyCompanyInput, recordToInput } from '@/shared/companies/mapper';
-import { useDashboard } from './use-dashboard';
-import { DeadlinePanel } from './deadline-panel';
+import type { CompaniesResponse } from '@/shared/types/api';
+import { ActionCenterPanel } from './action-center-panel';
 import { KpiGrid } from './kpi-grid';
 import { StatusCharts } from './status-chart';
+import { useDashboard } from './use-dashboard';
 
 export function DashboardShell({
   initialData,
@@ -42,6 +42,20 @@ export function DashboardShell({
     selectTab,
     editorRecord,
     setEditorRecord,
+    detailRecord,
+    openDetail,
+    closeDetail,
+    deleteTargetRecord,
+    openDeleteFromDetail,
+    closeDeleteDialog,
+    confirmDeleteFromDialog,
+    compareIds,
+    toggleCompare,
+    clearCompare,
+    setCompareIds,
+    companyFilters,
+    setCompanyFilters,
+    navigateToCompaniesWithFilter,
     busy,
     locked,
     serverError,
@@ -79,7 +93,7 @@ export function DashboardShell({
         ข้ามไปยังเนื้อหาหลัก
       </a>
 
-      {/* Persistent Desktop Sidebar (240px on >= 1024px) */}
+      {/* Persistent Desktop Sidebar */}
       <AppSidebar
         activeTab={activeTab}
         onSelectTab={selectTab}
@@ -88,6 +102,7 @@ export function DashboardShell({
         hasConflict={Boolean(conflict)}
         onSync={() => void syncNow()}
         browserStorage={site?.storage === 'browser'}
+        compareCount={compareIds.length}
       />
 
       {/* Main Content Area */}
@@ -95,20 +110,18 @@ export function DashboardShell({
         <main
           id="main-content"
           className={`motion-page flex-1 w-full px-4 pt-4 pb-6 sm:px-6 lg:p-8 flex flex-col ${
-            activeTab === 'companies'
-              ? 'gap-3 lg:gap-6 max-w-[1200px]'
-              : activeTab === 'settings'
-                ? 'gap-3 lg:gap-8 max-w-[1000px]'
-                : 'gap-3 lg:gap-8 max-w-[1200px]'
+            activeTab === 'settings'
+              ? 'gap-4 lg:gap-7 max-w-[1040px]'
+              : 'gap-4 lg:gap-6 max-w-[1280px]'
           }`}
         >
           {site?.accountControls}
 
-          {/* Global Sync Error / File Lock Alert on Overview & Companies */}
+          {/* Global Sync Error / File Lock Alert */}
           {activeTab !== 'settings' && syncStatus === 'error' && (
             <div
               role="alert"
-              className="p-4 rounded-[12px] bg-status-error-bg border border-danger/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              className="p-4 rounded-[14px] bg-status-error-bg border border-danger/30 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
             >
               <div className="flex items-start sm:items-center gap-2.5">
                 <Icon
@@ -139,20 +152,20 @@ export function DashboardShell({
             <FileLockAlert onRetry={retry} busy={busy} />
           )}
 
-          {/* TAB 1: OVERVIEW (ภาพรวม) */}
+          {/* TAB 1: OVERVIEW v2 (R0 / R0B) */}
           {activeTab === 'overview' && (
             <>
-              <header className="flex items-center justify-between gap-2 lg:gap-4">
-                <div className="flex flex-col lg:gap-1 min-w-0">
+              <header className="flex items-center justify-between gap-3 lg:gap-4">
+                <div className="flex flex-col gap-0.5 min-w-0">
                   <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-text-primary">
                     <span className="hidden lg:inline">ภาพรวมการสมัครฝึกงาน</span>
                     <span className="lg:hidden">ภาพรวม</span>
                   </h1>
                   <p className="hidden lg:block font-body text-body-md text-text-secondary">
-                    สรุปกำหนดส่งที่ใกล้ถึง ความคืบหน้า และบริษัทที่ต้องติดตามต่อ
+                    คลิกที่การ์ดตัวเลขหรือกราฟเพื่อกรองดูรายชื่อบริษัทในกลุ่มนั้นได้ทันที
                   </p>
                   <span className="lg:hidden font-label text-label-md text-text-secondary">
-                    Tech Intern Tracker
+                    Intern Tracker
                   </span>
                 </div>
 
@@ -161,73 +174,101 @@ export function DashboardShell({
                   size="md"
                   icon="add"
                   onClick={openAdd}
-                  className="gap-1 lg:gap-2 px-3 lg:px-4 text-label-md lg:text-label-lg shrink-0"
+                  className="gap-1.5 px-4 lg:px-5 shrink-0"
                 >
-                  เพิ่มบริษัท
+                  เพิ่มบริษัทใหม่
                 </Button>
               </header>
 
-              <div className="flex flex-col gap-6 lg:gap-8">
-                <KpiGrid records={records} />
-                <FollowUpPanel records={records} onOpen={openEdit} />
-                <MilestonePanel records={records} onOpen={openEdit} />
+              <div className="flex flex-col gap-5 lg:gap-6">
+                <KpiGrid
+                  records={records}
+                  onFilterAll={() => navigateToCompaniesWithFilter({})}
+                  onFilterApplied={() =>
+                    navigateToCompaniesWithFilter({
+                      userStatuses: [
+                        'สมัครแล้ว รอการติดต่อ',
+                        'กำลังดำเนินการ',
+                        'รับแล้ว',
+                        'ไม่รับ',
+                      ],
+                    })
+                  }
+                  onFilterDeadline30={() =>
+                    navigateToCompaniesWithFilter({
+                      announcementStatuses: ['เปิดรับ', 'Rolling'],
+                      deadline: '30',
+                    })
+                  }
+                />
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  <div className="lg:col-span-7">
-                    <DeadlinePanel
-                      records={records}
-                      onOpen={openEdit}
-                      onViewAll={() => selectTab('companies')}
-                    />
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+                  <div className="lg:col-span-8">
+                    <ActionCenterPanel records={records} onOpen={openDetail} />
                   </div>
-                  <div className="lg:col-span-5">
-                    <StatusCharts records={records} />
+                  <div className="lg:col-span-4">
+                    <StatusCharts
+                      records={records}
+                      onSelectAnnouncementStatus={(status) =>
+                        navigateToCompaniesWithFilter({
+                          announcementStatuses: [status],
+                        })
+                      }
+                      onSelectRole={(role) =>
+                        navigateToCompaniesWithFilter({ techRoles: [role] })
+                      }
+                    />
                   </div>
                 </div>
               </div>
             </>
           )}
 
-          {/* TAB 2: COMPANIES (บริษัท) */}
+          {/* TAB 2: COMPANIES v2 (R1 / R2 / R4 / R5) */}
           {activeTab === 'companies' && (
             <>
-              <header className="flex items-center justify-between gap-2 lg:gap-4">
-                <div className="flex flex-col lg:gap-1 min-w-0">
-                  <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-text-primary">
-                    <span className="hidden lg:inline">รายชื่อบริษัท</span>
-                    <span className="lg:hidden">บริษัท</span>
-                  </h1>
-                  <p className="hidden lg:block font-body text-body-md text-text-secondary">
-                    ค้นหา กรอง และอัปเดตสถานะการสมัครได้จากตารางโดยตรง
-                  </p>
-                </div>
-
+              <div className="flex lg:hidden items-center justify-between gap-2">
+                <h1 className="font-headline text-headline-lg-mobile text-text-primary">
+                  บริษัท
+                </h1>
                 <Button
                   variant="primary"
-                  size="md"
+                  size="sm"
                   icon="add"
                   onClick={openAdd}
-                  className="gap-1 lg:gap-2 px-3 lg:px-4 text-label-md lg:text-label-lg shrink-0"
+                  className="shrink-0"
                 >
                   เพิ่มบริษัท
                 </Button>
-              </header>
+              </div>
 
               <CompanyDirectory
                 records={records}
                 mutationsDisabled={syncStatus === 'error'}
-                onOpen={openEdit}
+                onOpen={openDetail}
                 onQuickStatus={quickStatus}
                 onAdd={openAdd}
+                filters={companyFilters}
+                onFiltersChange={setCompanyFilters}
+                compareIds={compareIds}
+                onToggleCompare={toggleCompare}
+                onClearCompare={clearCompare}
+                onGoToCompare={() => selectTab('compare')}
               />
             </>
           )}
 
+          {/* TAB 3: COMPARE v2 (R3 / R3B) */}
           {activeTab === 'compare' && (
-            <CompareView records={records} onOpen={openEdit} />
+            <CompareView
+              records={records}
+              onOpen={openDetail}
+              selectedIds={compareIds}
+              onChangeSelectedIds={setCompareIds}
+            />
           )}
 
-          {/* TAB 3: EXCEL & SETTINGS (การตั้งค่า) */}
+          {/* TAB 4: SETTINGS v2 (R6 / R6B) */}
           {activeTab === 'settings' &&
             (site ? (
               site.settings
@@ -236,6 +277,8 @@ export function DashboardShell({
                 sourceFileName={sourceFileName}
                 sourceType={sourceType}
                 sourceUrl={sourceUrl}
+                recordCount={records.length}
+                records={records}
                 lastSyncedAt={lastCheckedAt}
                 lastBackupAt={lastBackupAt}
                 syncStatus={effectiveSyncStatus}
@@ -254,9 +297,26 @@ export function DashboardShell({
       </div>
 
       {/* Fixed Mobile Bottom Navigation (< 1024px) */}
-      <MobileBottomNav activeTab={activeTab} onSelectTab={selectTab} />
+      <MobileBottomNav
+        activeTab={activeTab}
+        onSelectTab={selectTab}
+        compareCount={compareIds.length}
+      />
 
-      {/* Company Detail / Edit Drawer (Desktop) & Contextual Screen (Mobile) */}
+      {/* Read-Only Company Detail Modal */}
+      {detailRecord && (
+        <CompanyDetailModal
+          record={detailRecord}
+          compared={compareIds.includes(detailRecord.id)}
+          mutationsDisabled={syncStatus === 'error'}
+          onToggleCompare={toggleCompare}
+          onEdit={openEdit}
+          onDelete={openDeleteFromDetail}
+          onClose={closeDetail}
+        />
+      )}
+
+      {/* Company Add / Edit Modal */}
       {editorRecord !== undefined && (
         <CompanyForm
           record={editorRecord}
@@ -273,6 +333,17 @@ export function DashboardShell({
           onDelete={remove}
           onDraftChange={setDraftForRetry}
           onClose={() => setEditorRecord(undefined)}
+        />
+      )}
+
+      {/* Standalone Delete Confirmation Modal (when deleting from Detail View) */}
+      {deleteTargetRecord && (
+        <DeleteConfirmModal
+          companyName={deleteTargetRecord.companyName}
+          busy={busy}
+          mutationsDisabled={syncStatus === 'error'}
+          onConfirm={confirmDeleteFromDialog}
+          onClose={closeDeleteDialog}
         />
       )}
 

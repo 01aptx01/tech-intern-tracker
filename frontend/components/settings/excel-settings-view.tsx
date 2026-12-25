@@ -33,6 +33,8 @@ export interface ExcelSettingsViewProps {
   sourceFileName: string;
   sourceType: 'excel' | 'google';
   sourceUrl?: string;
+  recordCount?: number;
+  records?: CompanyRecord[];
   lastSyncedAt: string;
   lastBackupAt: string | null;
   syncStatus: WorkbookSnapshot['syncStatus'];
@@ -72,7 +74,6 @@ const FIELD_LABELS: Record<keyof CompanyInput, string> = {
   interviewDetails: 'รายละเอียดสัมภาษณ์',
   offerDeadline: 'วันหมดเขตตอบรับ',
   nextAction: 'งานถัดไป',
-
   thailandLocation: 'ที่ตั้ง',
   workMode: 'รูปแบบทำงาน',
   fullCompanyName: 'ชื่อเต็ม',
@@ -149,16 +150,90 @@ export function computeDiffFields(conflict: ConflictState): DiffField[] {
   return diffs;
 }
 
-const THEME_OPTIONS: readonly { value: ThemePreference; label: string }[] = [
-  { value: 'light', label: 'สว่าง' },
-  { value: 'dark', label: 'มืด' },
-  { value: 'system', label: 'ตามระบบ' },
+export function escapeCsvCell(
+  value: string | number | boolean | string[] | null | undefined,
+): string {
+  const raw =
+    value === null || value === undefined
+      ? ''
+      : Array.isArray(value)
+        ? value.join('; ')
+        : String(value);
+  const safe = /^[\t\r ]*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+function sanitizeCsvFileName(fileName: string): string {
+  const base = fileName
+    .replace(/\.xlsx$/i, '')
+    // eslint-disable-next-line no-control-regex
+    .replace(/[/\\:*?"<>|\x00-\x1f]/g, '_')
+    .trim();
+  return `${base || 'internships'}.csv`;
+}
+
+function downloadRecordsCsv(records: CompanyRecord[], fileName: string) {
+  const headers: (keyof CompanyRecord)[] = [
+    'companyName',
+    'openPrograms',
+    'techRoles',
+    'announcementStatus',
+    'userStatus',
+    'allowanceAmount',
+    'allowanceUnit',
+    'workMode',
+    'thailandLocation',
+    'applicationDeadline',
+    'interviewAt',
+    'offerDeadline',
+    'followUpAt',
+    'nextAction',
+    'applicationUrl',
+    'personalNotes',
+  ];
+  const rows = [
+    headers.join(','),
+    ...records.map((r) => headers.map((h) => escapeCsvCell(r[h])).join(',')),
+  ];
+  const blob = new Blob([`\uFEFF${rows.join('\n')}`], {
+    type: 'text/csv;charset=utf-8',
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = sanitizeCsvFileName(fileName);
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const THEME_CARDS: readonly {
+  value: ThemePreference;
+  title: string;
+  description: string;
+}[] = [
+  {
+    value: 'dark',
+    title: 'ธีมมืด (Dark Mode)',
+    description: 'Deep Pine Slate (#101514 / #86D9C5)',
+  },
+  {
+    value: 'light',
+    title: 'ธีมสว่าง (Light Mode)',
+    description: 'Crisp Sage Paper (#F7F8F7 / #146356)',
+  },
+  {
+    value: 'system',
+    title: 'ตามระบบ (System)',
+    description: 'สลับอัตโนมัติตามการตั้งค่าอุปกรณ์',
+  },
 ];
 
 export function ExcelSettingsView({
   sourceFileName,
   sourceType,
   sourceUrl,
+  recordCount,
+  records = [],
   lastSyncedAt,
   lastBackupAt,
   syncStatus,
@@ -177,7 +252,6 @@ export function ExcelSettingsView({
   const [choices, setChoices] = useState<Record<string, 'app' | 'excel'>>({});
 
   const diffFields = conflict ? computeDiffFields(conflict) : [];
-
   const getChoice = (key: string): 'app' | 'excel' => choices[key] ?? 'app';
 
   const handleConfirmConflict = async () => {
@@ -192,24 +266,20 @@ export function ExcelSettingsView({
     setChoices({});
   };
 
-  const syncDateTime = hydrated ? formatThaiDateTime(lastSyncedAt) : '—';
   const syncTimeShort = hydrated ? formatThaiTime(lastSyncedAt) : '--:--';
+  const syncDateTime = hydrated ? formatThaiDateTime(lastSyncedAt) : '—';
   const backupDateTime =
-    hydrated && lastBackupAt
-      ? formatThaiDateTime(lastBackupAt)
-      : 'พร้อมสำรองก่อนบันทึก';
-  const backupTimeShort =
-    hydrated && lastBackupAt ? formatThaiTime(lastBackupAt) : null;
+    hydrated && lastBackupAt ? formatThaiDateTime(lastBackupAt) : null;
 
   return (
-    <div className="flex flex-col gap-6 lg:gap-8 max-w-[1000px]">
-      {/* Page Header */}
+    <div className="flex flex-col gap-6 max-w-[1000px]">
+      {/* Page Header matching R6 */}
       <header className="flex flex-col gap-1">
         <h1 className="font-headline text-headline-lg-mobile lg:text-headline-lg text-text-primary">
-          ข้อมูลและการตั้งค่า
+          การตั้งค่าและแหล่งข้อมูล
         </h1>
-        <p className="hidden lg:block font-body text-body-md text-text-secondary">
-          เลือกแหล่งข้อมูล ซิงก์ข้อมูล และตั้งค่าธีม
+        <p className="font-body text-body-md text-text-secondary">
+          จัดการไฟล์ Excel / Google Sheets, ส่งออกข้อมูล CSV และเลือกธีมการแสดงผล
         </p>
       </header>
 
@@ -217,9 +287,9 @@ export function ExcelSettingsView({
       {(locked || syncStatus === 'error') && (
         <div
           role="alert"
-          className="p-4 rounded-[12px] bg-status-error-bg border border-danger/30 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 lg:gap-4"
+          className="p-4 rounded-[14px] bg-status-error-bg border border-danger/30 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
         >
-          <div className="flex items-start lg:items-center gap-2 lg:gap-3">
+          <div className="flex items-start lg:items-center gap-3">
             <Icon
               name={locked ? 'lock' : 'error'}
               size={22}
@@ -227,9 +297,11 @@ export function ExcelSettingsView({
             />
             <div className="flex flex-col">
               <span className="font-label text-label-lg text-on-status-error-bg">
-                {locked ? 'ยังเขียนการเปลี่ยนแปลงไม่สำเร็จ' : 'ไม่สามารถอ่านข้อมูลล่าสุดได้'}
+                {locked
+                  ? 'ยังเขียนการเปลี่ยนแปลงไม่สำเร็จ'
+                  : 'ไม่สามารถอ่านข้อมูลล่าสุดได้'}
               </span>
-              <span className="font-label text-label-sm lg:text-label-md text-on-status-error-bg/80">
+              <span className="font-label text-label-sm text-on-status-error-bg/85">
                 {locked
                   ? 'ไฟล์ถูกเปิดใช้งานอยู่ในโปรแกรมอื่น กรุณาปิดไฟล์แล้วลองใหม่อีกครั้ง'
                   : errorMessage ||
@@ -250,198 +322,125 @@ export function ExcelSettingsView({
         </div>
       )}
 
-      <Card as="section" padding="responsive" className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="font-title text-title-lg">แหล่งข้อมูล</h2>
-          <p className="break-words text-sm text-text-secondary">{sourceType === 'excel' ? sourceFileName : 'Google Sheets'}</p>
-        </div>
-        <Link href="/?setup=1" className="inline-flex min-h-11 items-center rounded-lg border border-border px-4 font-label text-accent hover:bg-surface-subtle">
-          เปลี่ยนแหล่งข้อมูล
-        </Link>
-      </Card>
-      {sourceType === 'google' ? (
-        <Card as="section" padding="responsive" className="flex flex-col gap-3">
-          <h2 className="font-title text-title-lg">
-            Google Sheets · {sourceFileName}
-          </h2>
-          <p className="text-text-secondary text-sm">
-            ซิงก์ขณะเปิดเว็บทุก 30 วินาที และตรวจข้อมูลก่อนบันทึก Google Sheets
-            รองรับการแก้ร่วมกัน แต่การแก้ในช่วงเวลาเดียวกันอาจเขียนทับกันได้
-            ควรหลีกเลี่ยงการแก้เซลล์เดียวกันพร้อมกัน
-          </p>
-          <p className="text-text-secondary text-sm">
-            ใช้ประวัติเวอร์ชันของ Google Sheets สำหรับกู้คืน แอปไม่ได้สำรองชีต Google
-            ไว้ในเครื่องโดยอัตโนมัติ
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="primary" disabled={syncing} onClick={onSync}>
-              ซิงก์ตอนนี้
-            </Button>
-            {sourceUrl && (
-              <a
-                href={sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center min-h-11 px-4 rounded-[8px] border border-border text-accent"
-              >
-                เปิด Google Sheets
-              </a>
-            )}
+      {/* Connected Source Card (matching R6) */}
+      <Card as="section" padding="responsive" className="flex flex-col gap-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-col gap-1 min-w-0">
+            <h2 className="font-title text-title-lg text-text-primary">
+              {sourceType === 'google'
+                ? 'แหล่งข้อมูลที่เชื่อมต่อ (Google Sheets)'
+                : 'แหล่งข้อมูลที่เชื่อมต่อ (Excel Workbook)'}
+            </h2>
+            <p className="font-label text-label-md text-text-secondary break-all">
+              {sourceFileName} ·{' '}
+              {sourceType === 'google'
+                ? 'ซิงก์อัตโนมัติทุก 30 วินาที'
+                : 'ซิงก์อัตโนมัติเรียลไทม์'}
+            </p>
           </div>
-        </Card>
-      ) : (
-        <>
-          {/* Excel Sync & Backup Card */}
-          <Card
-            as="section"
-            padding="responsive"
-            className="flex flex-col gap-3 lg:gap-6"
-          >
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="flex flex-col gap-1">
-                <h2 className="font-title text-title-lg text-text-primary">
-                  <span className="hidden lg:inline">การเชื่อมต่อไฟล์ Excel</span>
-                  <span className="lg:hidden">ไฟล์ Excel ในเครื่อง</span>
-                </h2>
-                <p className="hidden lg:block font-body text-body-md text-text-secondary">
-                  ระบบจะสำรองไฟล์ก่อนบันทึกทุกครั้งเพื่อป้องกันข้อมูลสูญหาย
-                </p>
-              </div>
-              <div className="hidden lg:block">
-                {conflict ? (
-                  <Badge tone="warning">พบข้อมูลแก้ไขชนกัน 1 รายการ</Badge>
-                ) : syncStatus === 'error' ? (
-                  <Badge tone="error">ซิงก์มีปัญหา</Badge>
-                ) : locked ? (
-                  <Badge tone="error">ไฟล์ถูกล็อก</Badge>
-                ) : (
-                  <Badge tone="success">ซิงก์ปกติ</Badge>
-                )}
-              </div>
-            </div>
 
-            {/* Desktop 4-col Metadata Grid */}
-            <div className="hidden lg:grid grid-cols-4 gap-4 p-4 rounded-[8px] bg-canvas border border-border">
-              <div className="flex flex-col gap-1 min-w-0">
-                <span className="font-label text-label-sm text-text-secondary">
-                  ไฟล์ในเครื่อง
-                </span>
-                <span
-                  className="font-label text-label-lg text-text-primary truncate"
-                  title={sourceFileName}
-                >
-                  {sourceFileName}
-                </span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-text-secondary">
-                  ซิงก์ล่าสุด
-                </span>
-                <span className="font-label text-label-lg text-text-primary tabular-nums">
-                  {syncDateTime}
-                </span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-text-secondary">
-                  สถานะการสำรองไฟล์
-                </span>
-                <span className="font-label text-label-lg text-on-status-success-bg">
-                  {lastBackupAt ? 'สำรองก่อนบันทึกแล้ว' : 'พร้อมสำรองอัตโนมัติ'}
-                </span>
-              </div>
-              <div className="flex flex-col gap-1">
-                <span className="font-label text-label-sm text-text-secondary">
-                  เวลาสำรองล่าสุด
-                </span>
-                <span className="font-label text-label-lg text-text-primary tabular-nums">
-                  {backupDateTime}
-                </span>
-              </div>
-            </div>
+          {conflict ? (
+            <Badge tone="warning">พบข้อมูลชนกัน 1 รายการ</Badge>
+          ) : syncStatus === 'error' ? (
+            <Badge tone="error">● ซิงก์มีปัญหา</Badge>
+          ) : locked ? (
+            <Badge tone="error">● ไฟล์ถูกล็อก</Badge>
+          ) : (
+            <Badge tone="success">● ซิงก์ปกติ</Badge>
+          )}
+        </div>
 
-            {/* Mobile Key-Value Box */}
-            <div className="flex lg:hidden flex-col gap-2 p-3 rounded-[8px] bg-canvas border border-border">
-              <div className="flex justify-between gap-2 font-label text-label-md">
-                <span className="text-text-secondary shrink-0">ไฟล์</span>
-                <span className="text-text-primary truncate">
-                  {sourceFileName}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2 font-label text-label-md">
-                <span className="text-text-secondary">ซิงก์ล่าสุด</span>
-                <span className="text-text-primary tabular-nums">
-                  {syncTimeShort}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2 font-label text-label-md">
-                <span className="text-text-secondary">สำรองก่อนบันทึก</span>
-                <span className="text-on-status-success-bg tabular-nums">
-                  {backupTimeShort
-                    ? `พร้อมใช้งาน (${backupTimeShort})`
-                    : 'พร้อมใช้งาน'}
-                </span>
-              </div>
-            </div>
+        <div className="h-px bg-border" />
 
-            {/* Actions */}
-            <div className="flex flex-col lg:flex-row lg:flex-wrap lg:items-center gap-2">
-              <Button
-                variant="primary"
-                size="md"
-                disabled={syncing}
-                onClick={onSync}
-                className="w-full lg:w-auto"
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="flex flex-col gap-1">
+            <span className="font-label text-label-md text-text-secondary tabular-nums">
+              ซิงก์ล่าสุด {syncTimeShort} น.
+              {typeof recordCount === 'number'
+                ? ` · ${recordCount} บริษัท`
+                : ''}
+              {sourceType === 'excel'
+                ? backupDateTime
+                  ? ` · สำรองล่าสุด ${backupDateTime}`
+                  : ' · สำรองไฟล์อัตโนมัติก่อนบันทึก'
+                : ' · ใช้ประวัติเวอร์ชันของ Google Sheets'}
+            </span>
+            <span className="font-label text-label-sm text-text-secondary/80 tabular-nums">
+              อัปเดตล่าสุด: {syncDateTime}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Button
+              variant="primary"
+              size="md"
+              icon="sync"
+              disabled={syncing}
+              onClick={onSync}
+            >
+              {syncing ? 'กำลังซิงก์...' : 'ซิงก์ตอนนี้'}
+            </Button>
+
+            {sourceType === 'excel' ? (
+              <a
+                href="/api/excel"
+                download
+                className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-[10px] border border-border bg-canvas/50 text-text-primary hover:bg-surface-subtle font-label text-label-md transition-colors duration-state-change"
               >
-                <Icon
-                  name="sync"
-                  size={18}
-                  className="hidden lg:inline-block"
-                />
-                <span>{syncing ? 'กำลังซิงก์...' : 'ซิงก์ตอนนี้'}</span>
-              </Button>
-
-              <div className="flex gap-2">
+                <Icon name="download" size={18} />
+                <span>Export .xlsx</span>
+              </a>
+            ) : (
+              sourceUrl && (
                 <a
-                  href="/api/excel"
-                  download
-                  className="inline-flex items-center justify-center gap-2 min-h-11 px-4 rounded-[8px] border border-border bg-surface text-text-primary hover:bg-surface-subtle font-label text-label-md lg:text-label-lg transition-colors duration-state-change"
+                  href={sourceUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 rounded-[10px] border border-border bg-canvas/50 text-accent hover:bg-surface-subtle font-label text-label-md transition-colors duration-state-change"
                 >
-                  <Icon
-                    name="download"
-                    size={18}
-                    className="hidden lg:inline-block"
-                  />
-                  <span>ดาวน์โหลด Excel</span>
+                  <Icon name="open_in_new" size={18} />
+                  <span>เปิด Google Sheets</span>
                 </a>
-              </div>
-            </div>
+              )
+            )}
 
-          </Card>
-        </>
-      )}
+            {records.length > 0 && (
+              <Button
+                variant="secondary"
+                size="md"
+                icon="download"
+                onClick={() => downloadRecordsCsv(records, sourceFileName)}
+                className="bg-canvas/50"
+              >
+                Export .csv
+              </Button>
+            )}
+
+            <Link
+              href="/?setup=1"
+              className="inline-flex items-center justify-center min-h-11 px-4 rounded-[10px] border border-border text-text-secondary hover:text-text-primary hover:bg-surface-subtle font-label text-label-md transition-colors duration-state-change"
+            >
+              เปลี่ยนแหล่งข้อมูล
+            </Link>
+          </div>
+        </div>
+      </Card>
 
       {/* Conflict Resolution Card (shown when VERSION_CONFLICT occurs) */}
       {conflict && (
         <Card
           as="section"
           padding="responsive"
-          className="flex flex-col gap-3 lg:gap-4"
+          highlighted
+          className="flex flex-col gap-4"
         >
-          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-4">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div className="flex flex-col gap-1">
               <h2 className="font-title text-title-lg text-text-primary">
-                <span className="hidden lg:inline">
-                  จัดการข้อมูลที่แก้ไขชนกัน: {conflict.companyName}
-                </span>
-                <span className="lg:hidden">
-                  ข้อมูลชนกัน: {conflict.companyName}
-                </span>
+                จัดการข้อมูลที่แก้ไขชนกัน: {conflict.companyName}
               </h2>
               <p className="font-label text-label-md text-text-secondary">
-                <span className="hidden lg:inline">
-                  พบความต่างระหว่างข้อมูลในแอปกับแหล่งข้อมูล กรุณาเลือกค่าที่ต้องการเก็บ
-                </span>
-                <span className="lg:hidden">เลือกค่าที่ต้องการเก็บในแต่ละฟิลด์</span>
+                พบความต่างระหว่างข้อมูลในแอปกับแหล่งข้อมูล กรุณาเลือกค่าที่ต้องการเก็บ
               </p>
             </div>
 
@@ -470,19 +469,19 @@ export function ExcelSettingsView({
                 return (
                   <div
                     key={field.key}
-                    className="lg:p-4 lg:rounded-[8px] lg:border lg:border-border flex flex-col gap-2"
+                    className="p-4 rounded-[12px] border border-border flex flex-col gap-2"
                   >
                     <span className="font-label text-label-md text-text-secondary">
                       ฟิลด์: {field.label}
                     </span>
-                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-2 lg:gap-3">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                       <label
                         htmlFor={`conflict-${field.key}-app`}
                         aria-label={`เลือกค่าในแอปสำหรับ ${field.label}`}
-                        className={`p-3 rounded-[8px] flex items-center justify-between gap-3 cursor-pointer transition-colors duration-state-change ${
+                        className={`p-3 rounded-[10px] flex items-center justify-between gap-3 cursor-pointer transition-colors duration-state-change ${
                           appSelected
                             ? 'border-2 border-accent bg-surface-subtle/60'
-                            : 'border border-border bg-canvas lg:bg-surface'
+                            : 'border border-border bg-canvas'
                         }`}
                       >
                         <div className="flex flex-col min-w-0">
@@ -517,10 +516,10 @@ export function ExcelSettingsView({
                       <label
                         htmlFor={`conflict-${field.key}-excel`}
                         aria-label={`เลือกค่าในแหล่งข้อมูลสำหรับ ${field.label}`}
-                        className={`p-3 rounded-[8px] flex items-center justify-between gap-3 cursor-pointer transition-colors duration-state-change ${
+                        className={`p-3 rounded-[10px] flex items-center justify-between gap-3 cursor-pointer transition-colors duration-state-change ${
                           excelSelected
                             ? 'border-2 border-accent bg-surface-subtle/60'
-                            : 'border border-border bg-canvas lg:bg-surface'
+                            : 'border border-border bg-canvas'
                         }`}
                       >
                         <div className="flex flex-col min-w-0">
@@ -585,38 +584,31 @@ export function ExcelSettingsView({
         </Card>
       )}
 
-      {/* Theme Selector Card */}
-      <Card
-        as="section"
-        padding="responsive"
-        className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 lg:gap-4"
-      >
-        <div className="flex flex-col gap-1">
-          <h2 className="font-title text-title-lg text-text-primary">
-            <span className="hidden lg:inline">ธีมการแสดงผล</span>
-            <span className="lg:hidden">ธีม</span>
-          </h2>
-          <p className="hidden lg:block font-body text-body-md text-text-secondary">
-            เลือกโทนสีของหน้าจอให้เหมาะกับสภาพแสง
-          </p>
-        </div>
+      {/* Theme Selector Cards matching R6 / R6B */}
+      <Card as="section" padding="responsive" className="flex flex-col gap-4">
+        <h2 className="font-title text-title-lg text-text-primary">
+          ธีมการแสดงผล{' '}
+          <span className="font-label text-label-md text-text-secondary font-normal">
+            (คลิกเพื่อสลับธีมทันที)
+          </span>
+        </h2>
 
         <fieldset
           aria-label="เลือกธีม"
-          className="grid grid-cols-3 lg:inline-flex p-1 rounded-[8px] bg-canvas border border-border gap-1 m-0"
+          className="grid grid-cols-1 md:grid-cols-3 gap-3.5 m-0 p-0 border-0"
         >
           <legend className="sr-only">เลือกธีม</legend>
-          {THEME_OPTIONS.map((option) => {
+          {THEME_CARDS.map((option) => {
             const active = hydrated
               ? preference === option.value
               : option.value === 'light';
             return (
               <label
                 key={option.value}
-                className={`min-h-11 px-4 rounded-[8px] font-label text-label-md inline-flex items-center justify-center transition-colors duration-state-change cursor-pointer ${
+                className={`p-4 rounded-[12px] border flex flex-col gap-1.5 cursor-pointer transition-colors duration-state-change ${
                   active
-                    ? 'bg-surface border border-border text-accent shadow-xs'
-                    : 'text-text-secondary hover:text-text-primary'
+                    ? 'border-accent bg-surface-subtle/50'
+                    : 'border-border bg-canvas/40 hover:border-accent/60'
                 }`}
               >
                 <input
@@ -627,7 +619,27 @@ export function ExcelSettingsView({
                   onChange={() => setPreference(option.value)}
                   className="sr-only"
                 />
-                <span>{option.label}</span>
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`w-2.5 h-2.5 rounded-full border ${
+                      active
+                        ? 'bg-accent border-accent'
+                        : 'border-text-secondary bg-transparent'
+                    }`}
+                  />
+                  <span
+                    className={`font-label text-label-lg ${
+                      active ? 'text-accent' : 'text-text-primary'
+                    }`}
+                  >
+                    {option.title}
+                    {active ? ' — ใช้งานอยู่' : ''}
+                  </span>
+                </div>
+                <span className="font-label text-label-sm text-text-secondary pl-4.5">
+                  {option.description}
+                </span>
               </label>
             );
           })}
