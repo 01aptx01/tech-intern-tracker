@@ -31,7 +31,7 @@
     "jszip": "^3.10.1",
     "next": "^16.3.4",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8",
+    "react-dom": "^19.3.1",
     "react-hook-form": "^7.87.0",
     "zod": "^3.25.76"
   },
@@ -42,7 +42,7 @@
     "@testing-library/user-event": "^14.6.7",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",
-    "@types/react-dom": "19.2.3",
+    "@types/react-dom": "19.3.0",
     "jsdom": "^29.1.1",
     "oxfmt": "0.61.0",
     "oxlint": "1.76.0",
